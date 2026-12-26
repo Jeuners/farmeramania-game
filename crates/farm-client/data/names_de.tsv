@@ -1,0 +1,104 @@
+# Kennung<TAB>deutscher Name (Basis ohne _upgrade_N / _N; Stufen setzt names.rs)
+acker	Acker
+artichoke	Artischocke
+asparagus	Spargel
+barley	Gerste
+basil	Basilikum
+blueberry	Heidelbeere
+broccoli	Brokkoli
+buckwheat	Buchweizen
+cabbage	Kohl
+carrot	Karotte
+cauliflower	Blumenkohl
+celery	Sellerie
+chives	Schnittlauch
+cress	Kresse
+cucumber	Gurke
+daisy	Gänseblümchen
+garlic	Knoblauch
+hay	Heu
+iris	Schwertlilie
+lavender	Lavendel
+leek	Lauch
+lily	Lilie
+maize	Mais
+melon	Melone
+oats	Hafer
+onion	Zwiebel
+pepper	Pfeffer
+pumpkin	Kürbis
+radish	Radieschen
+raspberry	Himbeere
+rose	Rose
+rosemary	Rosmarin
+rye	Roggen
+sage	Salbei
+salad	Salat
+spinach	Spinat
+strawberry	Erdbeere
+sunflower	Sonnenblume
+tulip	Tulpe
+wheat	Weizen
+zucchini	Zucchini
+apple	Apfelbaum
+apricot	Aprikosenbaum
+cherry	Kirschbaum
+fig	Feigenbaum
+lemon	Zitronenbaum
+olive	Olivenbaum
+orange	Orangenbaum
+peach	Pfirsichbaum
+pear	Birnbaum
+plum	Pflaumenbaum
+walnut	Walnussbaum
+chicken	Huhn
+cow	Kuh
+donkey	Esel
+duck	Ente
+goose	Gans
+horse	Pferd
+llama	Lama
+pig	Schwein
+rabbit	Kaninchen
+sheep	Schaf
+turkey	Truthahn
+fountain	Springbrunnen
+dung	Dünger
+water	Wasser
+beetroot	Rote Bete
+bench	Bank
+birdhouse	Vogelhaus
+blackSheep	Schwarzes Schaf
+bronzeTurkey	Bronzepute
+brownChicken	Braunes Huhn
+chestnutHorse	Kastanienbraunes Pferd
+dill	Dill
+dwarfGoat	Zwergziege
+eggplant	Aubergine
+fence	Zaun
+flowerpot	Blumentopf
+gazebo	Pavillon
+goat	Ziege
+greenhouse	Gewächshaus
+greyDonkey	Grauer Esel
+greyGoose	Graugans
+haybale	Heuballen
+hazelnut	Haselnussbaum
+hedge	Hecke
+lantern	Laterne
+mallardDuck	Stockente
+mint	Minze
+parsley	Petersilie
+peas	Erbsen
+pinkPig	Rosa Schwein
+potato	Kartoffel
+scarecrow	Vogelscheuche
+spottedCow	Gefleckte Kuh
+statue	Statue
+superfutter	Superfutter
+thyme	Thymian
+tomato	Tomate
+well	Brunnen
+whiteRabbit	Weißes Kaninchen
+windmill	Windmühle
+woollyLlama	Wolliges Lama

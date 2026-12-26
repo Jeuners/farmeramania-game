@@ -1,0 +1,24 @@
+Farmeramania für Windows (Test)
+================================
+
+1. Farmeramania.exe doppelklicken. Falls Windows warnt („Der Computer wurde geschützt“):
+   „Weitere Informationen“ > „Trotzdem ausführen“. Das Programm ist nicht signiert.
+   Meldet dein Virenschutz (z. B. Bitdefender) einen Fund, ist das sehr wahrscheinlich ein Fehlalarm bei einem
+   neuen, unsignierten Programm. Prüfe die Datei mit SHA256.txt (PowerShell: Get-FileHash Farmeramania.exe)
+   und trage den Ordner als Ausnahme ein, wenn die Summe stimmt. Im Zweifel nicht starten und mir schreiben.
+2. Im Startmenü „Neues Spiel“ wählen. Das Spiel läuft vollständig auf diesem Rechner, ein Server ist nicht nötig.
+3. Spielen: Klick auf eine Karte rechts wählt etwas aus, Klick aufs Feld pflanzt oder erntet.
+   Unten in der Leiste ist alles anklickbar (Ernten, Verkaufen, Zucht, Aufträge, Statistik, Helfer).
+   Esc = Pause-Menü.
+
+Beim Testen bitte aufschreiben:
+ - Was ist unklar oder unbequem?
+ - Was geht nicht (mit Schritt-für-Schritt, was du geklickt hast)?
+ - Sieht etwas komisch aus (Schrift, Bilder)? Gern ein Foto/Screenshot.
+
+Gespräche laufen mit festen Sätzen. Die Figuren-KI (freie Gespräche) nutzt ein lokales Ollama, falls vorhanden.
+Farmaradio braucht Internet.
+Dein Spielstand liegt in %APPDATA%\Farmeramania.
+
+Updates: standardmäßig aus. Einschalten im Startmenü unter „Updates“. Dann fragt das Spiel beim Start bei farmeramania.de
+nach einer neuen Fassung; installiert wird nur nach einem Klick. Die vorige Fassung bleibt im Datenordner unter „vorherige-version“.

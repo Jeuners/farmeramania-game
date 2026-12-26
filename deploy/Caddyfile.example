@@ -1,0 +1,8 @@
+# Beispiel für Caddy; Domain anpassen. Caddy holt das TLS-Zertifikat selbst.
+farm.example.org {
+	encode zstd gzip
+	request_body {
+		max_size 64KB
+	}
+	reverse_proxy farmeramania:8787
+}

@@ -1,0 +1,23 @@
+# Beispiel: Farmeramania-Server hinter einem Reverse Proxy (der TLS übernimmt).
+# Der Container lauscht nur im internen Netz auf 8787; der Proxy erreicht ihn unter dem Dienstnamen.
+services:
+  farmeramania:
+    build: ..
+    image: farmeramania-server:latest
+    restart: unless-stopped
+    environment:
+      FARM_MAX_PLAYERS: "2000"
+      FARM_REQUESTS_PER_10S: "60"
+      FARM_INVITE_ONLY: "1"   # nur mit Einladungscode (0 = offen)
+    volumes:
+      - farmeramania_data:/data
+    expose:
+      - "8787"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  farmeramania_data:

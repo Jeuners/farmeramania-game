@@ -1,0 +1,16 @@
+Farmeramania für macOS
+======================
+
+1. Farmeramania-macOS.zip entpacken und Farmeramania.app in den Ordner „Programme“ ziehen.
+2. Beim ersten Start: Rechtsklick auf Farmeramania.app > „Öffnen“ > „Öffnen“.
+   Das Programm ist nicht notarisiert; ohne diesen Schritt meldet macOS „kann nicht geöffnet werden“.
+   Hilft das nicht: Systemeinstellungen > Datenschutz & Sicherheit > „Dennoch öffnen“.
+3. Spielen: Im Startmenü „Neues Spiel“. Klick auf eine Karte rechts wählt etwas aus, Klick aufs Feld pflanzt
+   oder erntet. Esc = Pause-Menü.
+
+Das Spiel läuft vollständig auf diesem Rechner, ein Server ist nicht nötig.
+Optional: Farmaradio braucht Internet; die Figuren-KI nutzt ein lokales Ollama (http://127.0.0.1:11434), falls vorhanden.
+Spielstand: ~/Library/Application Support/Farmeramania
+
+Updates: standardmäßig aus. Einschalten im Startmenü unter „Updates“. Dann fragt das Spiel beim Start bei farmeramania.de
+nach einer neuen Fassung; installiert wird nur nach einem Klick. Die vorige Fassung bleibt im Datenordner unter „vorherige-version“.

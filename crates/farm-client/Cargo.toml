@@ -1,0 +1,28 @@
+[package]
+name = "farm-client"
+description = "Farmeramania: grafischer Client (Prototyp, macroquad). Spricht nur über farm-session mit dem Spiel."
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+farm-core = { path = "../farm-core" }
+farm-folk = { path = "../farm-folk" }
+farm-session = { path = "../farm-session" }
+farm-update = { path = "../farm-update" }
+farm-chat = { path = "../farm-chat", features = ["keychain"] }
+macroquad = { version = "0.4.16", default-features = false }
+rodio = { version = "0.23", default-features = false, features = ["playback", "mp4"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"

@@ -1,0 +1,33 @@
+[package]
+name = "farm-chat"
+description = "Farmeramania: Dorfplatz-Chat, Ende-zu-Ende verschlüsselt mit MLS (X25519+ML-KEM-768, ML-DSA-44)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Schlüssel für die Datei im Schlüsselbund des Betriebssystems (macOS Keychain, Windows Anmeldeinformationen)
+keychain = ["dep:keyring"]
+
+[dependencies]
+farm-session = { path = "../farm-session" }
+openmls = { version = "0.9.2", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_rust_crypto = { version = "0.6", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_basic_credential = { version = "0.6", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_traits = { version = "0.6", features = ["draft-ietf-mls-pq-ciphersuites"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+chacha20poly1305 = "0.10"
+ureq = { version = "3", default-features = false, features = ["json", "rustls-no-provider", "rustls-webpki-roots"] }
+keyring = { version = "3.6", features = ["apple-native", "windows-native"], optional = true }
+
+[dev-dependencies]
+farm-server = { path = "../farm-server" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net"] }
+axum = "0.8"
+tempfile = "3"

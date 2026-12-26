@@ -1,0 +1,23 @@
+[package]
+name = "farm-session"
+description = "Farmeramania: Backend-Schnittstelle für Client (offline lokal, online später per Netzwerk)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+farm-core = { path = "../farm-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+base64 = "0.22"
+# TLS über rustls mit aws-lc-rs (kann ML-KEM); der Anbieter wird in `tls.rs` gesetzt, nicht von ureq gewählt.
+ureq = { version = "3", default-features = false, features = ["json", "rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "logging", "tls12"] }
+
+[dev-dependencies]
+tempfile = "3"
