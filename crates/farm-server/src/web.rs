@@ -1,4 +1,4 @@
-//! Die ausgelieferte Hauptseite: eingebettete Dateien (nichts wird von der Platte gelesen, kein Pfad lässt sich
+//! Die eigene kleine Seite des Servers (Code prüfen, Warteliste), nicht die Website farmeramania.de: eingebettete Dateien (nichts wird von der Platte gelesen, kein Pfad lässt sich
 //! hinausschieben), strenge Sicherheitsköpfe, keine externen Ressourcen.
 
 use axum::http::{header, HeaderValue, StatusCode};
@@ -24,7 +24,6 @@ const ASSETS: &[Asset] = &[
     Asset { path: "/site.js", content_type: "text/javascript; charset=utf-8", body: include_bytes!("../web/site.js"), cache: PAGE_CACHE },
     Asset { path: "/favicon.svg", content_type: "image/svg+xml", body: include_bytes!("../web/favicon.svg"), cache: ASSET_CACHE },
     Asset { path: "/hero.webp", content_type: "image/webp", body: include_bytes!("../web/hero.webp"), cache: ASSET_CACHE },
-    Asset { path: "/dusk.webp", content_type: "image/webp", body: include_bytes!("../web/dusk.webp"), cache: ASSET_CACHE },
 ];
 
 /// Antwort für einen Pfad der Seite oder 404.

@@ -4,13 +4,15 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use farm_core::{Catalog, Command, Event, GameState, ItemKind, PlotStatus};
-use farm_folk::agent::{Role, Task, Work};
-use farm_folk::bond::Seen;
+use farm_folk::agent::{Deposit, Role, Task, Work};
+use farm_folk::bond::{DepositCount, Seen};
 use farm_folk::brain::TrainInfo;
 use farm_folk::folk::Folk;
 use farm_folk::talk::Talk;
 use farm_folk::world::{Place, PlaceKind, WorldSpec};
 use farm_folk::Pt;
+
+use macroquad::prelude::get_time;
 
 use crate::ai_config::{self, AiChoice};
 use crate::Game;
@@ -22,6 +24,8 @@ const BOARD_EDGE: f32 = 0.35;
 /// Abstand der Bahnsteigmitte zur Gleismitte.
 const PLATFORM_OFFSET: f32 = 0.62;
 const MAX_TREE_PLACES: usize = 4;
+/// Bei so vielen Funden wird gefeiert.
+const PFAND_MILESTONE: u32 = 100;
 /// Frühestens so oft wird das Gedächtnis auf die Platte geschrieben.
 const SAVE_EVERY: Duration = Duration::from_secs(3);
 
@@ -118,7 +122,7 @@ pub fn build_world(scene: &Scene, objects: &[ObjectInfo]) -> WorldSpec {
     let (x0, y0, x1, y1) = scene.board;
     let center = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
     let mut spec = WorldSpec { bounds: (x0 + BOARD_EDGE, y0 + BOARD_EDGE, x1 - BOARD_EDGE, y1 - BOARD_EDGE), rails: scene.track.points().to_vec(), ..Default::default() };
-    let (mut houses, mut ponds, mut benches, mut trees) = (0, 0, 0, 0);
+    let (mut houses, mut ponds, mut benches, mut trees, mut bins) = (0, 0, 0, 0, 0);
     for e in &scene.elements {
         let r = e.kind.radius() * e.scale;
         let pos = (e.x, e.y);
@@ -159,6 +163,14 @@ pub fn build_world(scene: &Scene, objects: &[ObjectInfo]) -> WorldSpec {
             Kind::Well => spec.obstacles.push((e.x, e.y, r)),
             Kind::Scarecrow => spec.obstacles.push((e.x, e.y, 0.2)),
             Kind::Flowers => spec.obstacles.push((e.x, e.y, r * 0.8)),
+            Kind::Bin => {
+                spec.obstacles.push((e.x, e.y, 0.1));
+                // seitlich davorstehen (im Bild links oder rechts), sonst verdeckt die Tonne die Figur
+                let side = if center.0 - e.x > center.1 - e.y { 0.27 } else { -0.27 };
+                let beside = (e.x + side, e.y - side);
+                spec.places.push(Place { id: format!("bin_{bins}"), kind: PlaceKind::Bin, pos, approach: beside, note: String::new(), attention: false, name: String::new() });
+                bins += 1;
+            }
         }
     }
     for o in objects {
@@ -204,7 +216,7 @@ pub fn seen_for(event: &Event) -> Vec<(Role, Seen)> {
         Event::Harvested { .. } => vec![(Role::Farmer, Seen::Harvest), (Role::Gardener, Seen::Harvest)],
         Event::LevelUp { .. } => vec![(Role::Villager, Seen::LevelUp), (Role::StationMaster, Seen::LevelUp), (Role::Farmer, Seen::LevelUp)],
         Event::FreightOffered { lines, .. } => {
-            let ware = lines.first().map(|(id, _)| crate::shop::display_name(id)).unwrap_or_default();
+            let ware = lines.first().map(|(id, _)| crate::names::ware_name(id)).unwrap_or_default();
             vec![(Role::StationMaster, Seen::FreightOffered { ware: ware.clone() }), (Role::Passenger, Seen::FreightOffered { ware })]
         }
         Event::FreightDelivered { .. } => vec![(Role::StationMaster, Seen::FreightDelivered), (Role::Farmer, Seen::FreightDelivered)],
@@ -301,13 +313,39 @@ impl People {
                 }
             }
             if let Event::FreightOffered { lines, .. } = event {
-                let wares: Vec<String> = lines.iter().take(2).map(|(id, qty)| format!("{qty}x {}", crate::shop::display_name(id))).collect();
+                let wares: Vec<String> = lines.iter().take(2).map(|(id, qty)| format!("{qty}x {}", crate::names::ware_name(id))).collect();
                 let speaker = self.folk.agents().iter().find(|a| a.role == Role::Passenger && a.is_visible()).or_else(|| self.folk.agents().iter().find(|a| a.role == Role::StationMaster)).map(|a| a.id);
                 if let Some(id) = speaker {
                     self.folk.say(id, format!("Für den Zug: {}!", wares.join(" und ")));
                 }
             }
         }
+    }
+
+    /// Jeuners Funde seit dem letzten Bild: zählen (gespeichert neben dem Spielstand) und zurückgeben.
+    pub fn collect_finds(&mut self) -> Vec<(Deposit, Pt, DepositCount)> {
+        self.folk.take_finds().into_iter().map(|(what, at)| (what, at, self.talk.add_deposit(what))).collect()
+    }
+
+    pub fn deposit(&self) -> DepositCount {
+        self.talk.book().deposit
+    }
+
+    /// Orte der gerade leeren Mülltonnen, fürs Zeichnen.
+    pub fn empty_bins(&self) -> Vec<Pt> {
+        self.folk.world().of_kind(PlaceKind::Bin).filter(|p| !self.folk.bin_is_full(&p.id)).map(|p| p.pos).collect()
+    }
+
+    /// Jeuner angeklickt: Er winkt und sagt einen Satz. Ein richtiges Gespräch gibt es mit ihm noch nicht.
+    /// `false`, wenn die Figur jemand anderes ist.
+    pub fn greet_collector(&mut self, id: u32, seed: u32) -> bool {
+        if self.folk.agent(id).is_none_or(|a| a.role != Role::Collector) {
+            return false;
+        }
+        let line = farm_folk::lines::collector_line(self.deposit().total(), seed);
+        self.folk.wave(id, 2.5);
+        self.folk.say(id, line);
+        true
     }
 
     pub fn on_train_arrived(&mut self) {
@@ -375,6 +413,13 @@ impl Game {
     /// Es läuft durch denselben Weg wie ein Klick des Spielers: Partikel, XP, Level-Up-Banner und das
     /// Gedächtnis der Figuren.
     pub(crate) fn tick_folk_work(&mut self) {
+        for (_, at, count) in self.people.collect_finds() {
+            self.particles.burst(crate::particles::Burst::Sparkle, at.0, at.1);
+            if count.total() == PFAND_MILESTONE {
+                self.banner = Some((format!("{PFAND_MILESTONE} PFANDFUNDE!"), get_time()));
+                self.cam.shake();
+            }
+        }
         let work = self.people.take_work();
         if work.is_empty() {
             return;
@@ -474,6 +519,67 @@ mod tests {
     }
 
     #[test]
+    fn jeuner_walks_his_round_empties_bins_and_counts_what_he_finds() {
+        for layout in 0..15 {
+            let (_, scene) = scene_for(layout);
+            let mut people = People::new();
+            people.sync(layout, &scene, &[]);
+            let id = people.folk().agents().iter().find(|a| a.role == Role::Collector).unwrap().id;
+            let train = TrainInfo { state: farm_folk::train::TrainState::Running };
+            let (mut found, mut cheered, mut walked, mut emptied) = (0, false, false, false);
+            for _ in 0..(10 * 60 * 20) {
+                people.update(0.05, train);
+                found += people.collect_finds().len() as u32;
+                let a = people.folk().agent(id).unwrap();
+                use farm_folk::agent::Activity::{Walking, Working};
+                walked |= a.activity == Walking;
+                assert_eq!(a.activity == Working(Task::Cheer), a.holding.is_some(), "gejubelt wird genau mit einem Fund in der Hand");
+                cheered |= a.holding.is_some();
+                emptied |= !people.empty_bins().is_empty();
+            }
+            assert!(walked && cheered && emptied, "Layout {layout}");
+            assert!((6..=40).contains(&found), "Layout {layout}: {found} Funde in zehn Minuten");
+            assert_eq!(people.deposit().total(), found);
+        }
+    }
+
+    #[test]
+    fn nobody_walks_on_the_spot_forever() {
+        for layout in 0..15 {
+            let (_, scene) = scene_for(layout);
+            let mut people = People::new();
+            people.sync(layout, &scene, &[]);
+            let train = TrainInfo { state: farm_folk::train::TrainState::Running };
+            let mut spots: std::collections::HashMap<u32, (Pt, u32)> = std::collections::HashMap::new();
+            for _ in 0..(10 * 60 * 20) {
+                people.update(0.05, train);
+                for a in people.folk().agents() {
+                    let (at, ticks) = spots.entry(a.id).or_insert((a.pos, 0));
+                    let far = ((a.pos.0 - at.0).powi(2) + (a.pos.1 - at.1).powi(2)).sqrt() > 0.5;
+                    if far || a.activity != farm_folk::agent::Activity::Walking {
+                        (*at, *ticks) = (a.pos, 0);
+                    } else {
+                        *ticks += 1;
+                    }
+                    assert!(*ticks < 200, "Layout {layout}: {} läuft seit zehn Sekunden auf der Stelle", a.name);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn clicking_jeuner_waves_and_everyone_else_still_talks() {
+        let (_, scene) = scene_for(1);
+        let mut people = People::new();
+        people.sync(1, &scene, &[]);
+        let by = |p: &People, r: Role| p.folk().agents().iter().find(|a| a.role == r).unwrap().id;
+        let (jeuner, farmer) = (by(&people, Role::Collector), by(&people, Role::Farmer));
+        assert!(people.greet_collector(jeuner, 0));
+        assert!(people.folk().agent(jeuner).unwrap().bubble.is_some());
+        assert!(!people.greet_collector(farmer, 0));
+    }
+
+    #[test]
     fn a_new_layout_gets_new_people() {
         let (_, a) = scene_for(1);
         let (_, b) = scene_for(4);
@@ -498,14 +604,14 @@ mod tests {
     }
 
     #[test]
-    fn a_populated_garden_shows_seven_distinct_people() {
+    fn a_populated_garden_shows_eight_distinct_people() {
         let (catalog, scene) = scene_for(1);
         let mut people = People::new();
         people.sync(1, &scene, &[]);
         let agents = people.folk().agents();
-        assert_eq!(agents.len(), 7);
+        assert_eq!(agents.len(), 8);
         let names: std::collections::HashSet<&str> = agents.iter().map(|a| a.name.as_str()).collect();
-        assert_eq!(names.len(), 7, "alle Namen verschieden");
+        assert_eq!(names.len(), 8, "alle Namen verschieden");
         let _ = catalog;
     }
 

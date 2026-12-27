@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use crate::agent::Role;
-use crate::bond::{Bond, FolkBook, Memory, Seen};
+use crate::agent::{Deposit, Role};
+use crate::bond::{Bond, DepositCount, FolkBook, Memory, Seen};
 use crate::brain::{Tag, TrainInfo};
 use crate::dialog::{self, DialogContext, Turn};
 use crate::folk::Folk;
@@ -166,6 +166,13 @@ impl Talk {
         &self.book
     }
 
+    /// Zählt einen Pfandfund und liefert den neuen Stand.
+    pub fn add_deposit(&mut self, what: Deposit) -> DepositCount {
+        self.book.deposit.add(what);
+        self.dirty = true;
+        self.book.deposit
+    }
+
     /// `true`, wenn sich seit dem letzten Aufruf etwas geändert hat, das gespeichert werden sollte.
     pub fn take_dirty(&mut self) -> bool {
         std::mem::take(&mut self.dirty)
@@ -182,7 +189,8 @@ impl Talk {
         self.sessions.clear();
         let mut bonds = self.book.gardens.get(&garden).cloned().unwrap_or_default();
         let before = bonds.len();
-        for a in folk.agents() {
+        // Jeuner fehlt hier absichtlich: Er ist überall derselbe, und Fassungen vor 0.6 könnten die Datei sonst nicht lesen
+        for a in folk.agents().iter().filter(|a| a.role != Role::Collector) {
             if !bonds.iter().any(|b| b.role == a.role) {
                 bonds.push(Bond::new(a.role, a.name.clone(), a.persona.clone()));
             }

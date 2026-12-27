@@ -18,11 +18,13 @@ pub enum Role {
     Passenger,
     Villager,
     Child,
+    /// Jeuner: geht spazieren, leert die Mülltonnen und sammelt Pfand
+    Collector,
 }
 
 impl Role {
     /// Alle Typen, in Anzeigereihenfolge.
-    pub const ALL: [Role; 7] = [Role::StationMaster, Role::Farmer, Role::Keeper, Role::Gardener, Role::Villager, Role::Child, Role::Passenger];
+    pub const ALL: [Role; 8] = [Role::StationMaster, Role::Farmer, Role::Keeper, Role::Gardener, Role::Villager, Role::Child, Role::Passenger, Role::Collector];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -33,6 +35,7 @@ impl Role {
             Role::Passenger => "Reisender",
             Role::Villager => "Dorfbewohner",
             Role::Child => "Kind",
+            Role::Collector => "Pfandsammler",
         }
     }
 
@@ -40,6 +43,7 @@ impl Role {
     pub fn speed(self) -> f32 {
         match self {
             Role::Child => 0.95,
+            Role::Collector => 0.85,
             Role::StationMaster | Role::Farmer => 0.7,
             _ => 0.62,
         }
@@ -54,6 +58,8 @@ pub enum Hat {
     Beret,
     Conductor,
     Kerchief,
+    /// abgewetzte Jeanskappe mit Schriftzug
+    Denim,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,6 +71,8 @@ pub enum Gear {
     Flag,
     Bucket,
     Lantern,
+    /// Tragetasche, aus der Flaschen schauen
+    BottleBag,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -81,6 +89,9 @@ pub struct Look {
     pub height: f32,
     /// trägt ein Kleid statt Hose
     pub dress: bool,
+    /// Farbe von Bart und Schnurrbart
+    #[serde(default)]
+    pub beard: Option<Rgb>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,6 +103,17 @@ pub enum Task {
     Brush,
     Wave,
     Look,
+    /// in einer Mülltonne nach Pfand suchen
+    Rummage,
+    /// sich über einen Fund freuen
+    Cheer,
+}
+
+/// Was in einer Mülltonne stecken kann.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Deposit {
+    Bottle,
+    Can,
 }
 
 impl Task {
@@ -104,6 +126,8 @@ impl Task {
             Task::Brush => "pflegt die Tiere",
             Task::Wave => "winkt dem Zug",
             Task::Look => "schaut sich um",
+            Task::Rummage => "leert die Mülltonne",
+            Task::Cheer => "freut sich über Pfand",
         }
     }
 }
@@ -182,6 +206,13 @@ pub struct Agent {
     pub(crate) progress_total: f32,
     /// kurze Erinnerung an die letzten Tätigkeiten (Text), neueste zuletzt
     pub memory: Vec<String>,
+    /// Fund, den die Figur gerade hochhält
+    pub holding: Option<Deposit>,
+    /// Ort der laufenden Tätigkeit
+    pub(crate) work_at: Option<String>,
+    /// Kleinste Entfernung zum nächsten Wegpunkt bisher, und wie lange sie nicht mehr kleiner wurde
+    pub(crate) closest: f32,
+    pub(crate) stalled: f32,
     pub(crate) alight_on_stop: bool,
     pub(crate) recent_tags: Vec<crate::brain::Tag>,
 }
@@ -204,6 +235,10 @@ impl Agent {
             timer: 0.0,
             progress_total: 1.0,
             memory: Vec::new(),
+            holding: None,
+            work_at: None,
+            closest: f32::INFINITY,
+            stalled: 0.0,
             alight_on_stop: false,
             recent_tags: Vec::new(),
         }

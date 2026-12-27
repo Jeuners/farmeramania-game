@@ -1,7 +1,7 @@
 //! Die kleinen Leute im Stil von Modelleisenbahn-Figuren: Körper mit Kopf, Gesicht, Haaren, Hut, Kleidung,
 //! Zubehör und Bewegungen (Gehen, Ernten, Füttern, Gießen, Hacken, Winken, Sitzen). Alles aus Formen, dreht mit.
 
-use farm_folk::agent::{Activity, Agent, Gear, Hat, Rgb, Task};
+use farm_folk::agent::{Activity, Agent, Deposit, Gear, Hat, Rgb, Task};
 use farm_folk::Pt;
 use macroquad::prelude::*;
 
@@ -19,12 +19,14 @@ struct Body<'a> {
     y: f32,
     yaw: f32,
     k: f32,
+    /// Sprunghöhe
+    lift: f32,
 }
 
 impl Body<'_> {
     fn p(&self, f: f32, s: f32, z: f32) -> Vec2 {
         let (c, sn) = (self.yaw.cos(), self.yaw.sin());
-        proj(self.iso, self.x + f * c - s * sn, self.y + f * sn + s * c, z * self.k)
+        proj(self.iso, self.x + f * c - s * sn, self.y + f * sn + s * c, (z + self.lift) * self.k)
     }
 
     fn ground(&self, f: f32, s: f32) -> (f32, f32) {
@@ -96,6 +98,7 @@ struct Rig {
     sitting: bool,
     /// Werkzeug in der Hand: Spitze relativ zur rechten Hand
     tool: Option<(f32, f32)>,
+    lift: f32,
 }
 
 fn rig(a: &Agent, time: f32) -> Rig {
@@ -111,6 +114,7 @@ fn rig(a: &Agent, time: f32) -> Rig {
         bob: (time * 2.0 + seed).sin() * 0.15,
         sitting: false,
         tool: None,
+        lift: 0.0,
     };
     match a.activity {
         Activity::Walking => {
@@ -164,6 +168,21 @@ fn rig(a: &Agent, time: f32) -> Rig {
                     r.hand_r = (0.02, -0.07 + 0.045 * (time * 7.0 + seed).sin(), 17.5);
                     r.head_yaw = 0.0;
                 }
+                Task::Rummage => {
+                    // tief in die Tonne greifen, abwechselnd mit beiden Händen
+                    let dig = (time * 7.0 + seed).sin();
+                    r.lean = 0.055;
+                    r.hand_r = (0.18, -0.04, 11.0 + 1.8 * dig);
+                    r.hand_l = (0.18, 0.04, 11.0 - 1.8 * dig);
+                    r.head_yaw = 0.0;
+                }
+                Task::Cheer => {
+                    let hop = (time * 7.5).sin().abs();
+                    r.lift = 4.5 * hop;
+                    r.hand_r = (0.03, -0.075, 21.0);
+                    r.hand_l = (0.02, 0.09, 6.5 + 1.5 * hop);
+                    r.head_yaw = 0.0;
+                }
                 Task::Look => {
                     r.hand_r = (0.06, -0.02, 15.0);
                     r.bob = 0.4;
@@ -196,8 +215,10 @@ pub fn draw_figure(a: &Agent, iso: &Iso, time: f32) {
     }
     let look = &a.look;
     let k = HEIGHT / 24.0 * look.height * 1.5 / 1.0; // 24 = Einheit der Maße unten
-    let b = Body { iso, x: a.pos.0, y: a.pos.1, yaw: a.heading, k: k * (1.0 / 1.5) };
     let r = rig(a, time);
+    // Beim Jubeln schaut die Figur zum Betrachter
+    let yaw = if a.activity == Activity::Working(Task::Cheer) { std::f32::consts::FRAC_PI_4 - iso.angle } else { a.heading };
+    let b = Body { iso, x: a.pos.0, y: a.pos.1, yaw, k: k * (1.0 / 1.5), lift: r.lift };
     shadow(iso, a.pos.0, a.pos.1, 0.13 * look.height, 0.22);
 
     let hip = r.hip_z;
@@ -254,9 +275,9 @@ pub fn draw_figure(a: &Agent, iso: &Iso, time: f32) {
         frustum(&b, gx, gy, 0.045, hip + 5.0, 0.085, (hip - 2.8).max(2.0), shade(look.trousers, 1.15));
         yaw_box(iso, gx, gy, a.heading, 0.075, 0.11, hip + 1.5, 6.0 * b.k / 1.0, look.shirt);
     } else {
-        yaw_box(iso, gx, gy, a.heading, 0.08, 0.115, hip - 0.5, (shoulder_z - hip + 0.5) / 1.0, look.shirt);
+        yaw_box(iso, gx, gy, yaw, 0.08, 0.115, hip - 0.5 + r.lift, (shoulder_z - hip + 0.5) / 1.0, look.shirt);
         // Gürtel
-        yaw_box(iso, gx, gy, a.heading, 0.082, 0.118, hip - 0.4, 1.0, shade(look.trousers, 0.8));
+        yaw_box(iso, gx, gy, yaw, 0.082, 0.118, hip - 0.4 + r.lift, 1.0, shade(look.trousers, 0.8));
     }
     if look.trousers == (0.26, 0.34, 0.50) && !look.dress {
         // Latzhose: dunkles Lätzchen
@@ -300,6 +321,12 @@ pub fn draw_figure(a: &Agent, iso: &Iso, time: f32) {
     let face = |f: f32, s: f32| b.p(lean_f * 1.4 + f * hc - s * hs, f * hs + s * hc, head_z + 0.3);
     let front = face(0.05, 0.0);
     if front.y > head.y - 0.1 {
+        if let Some(beard) = look.beard {
+            let chin = b.p(lean_f * 1.4 + 0.02 * hc, 0.02 * hs, head_z - head_r * 0.42);
+            draw_ellipse(chin.x, chin.y, b.px(head_r * 0.80), b.px(head_r * 0.56), 0.0, rgb(beard, 0.92));
+            let mouth = face(0.05, 0.0);
+            draw_ellipse(mouth.x, mouth.y + b.px(1.55), b.px(0.95), b.px(0.34), 0.0, rgb((0.74, 0.44, 0.38), 1.0));
+        }
         for side in [0.022_f32, -0.022] {
             let eye = face(0.046, side);
             draw_circle(eye.x, eye.y, b.px(0.5), Color::new(0.1, 0.08, 0.08, 1.0));
@@ -314,6 +341,38 @@ pub fn draw_figure(a: &Agent, iso: &Iso, time: f32) {
         draw_arm(*i);
     }
     draw_gear(&b, look.gear, &arm_points, &r, time);
+    if let Some(what) = a.holding {
+        draw_deposit(&b, what, arm_points[1].1, time);
+    }
+}
+
+/// Der Fund in der hochgereckten Hand, mit Funkeln drumherum.
+fn draw_deposit(b: &Body, what: Deposit, hand: Vec2, time: f32) {
+    let u = b.px(1.0);
+    match what {
+        Deposit::Bottle => {
+            let glass = (0.34, 0.68, 0.44);
+            draw_rectangle(hand.x - 1.5 * u, hand.y - 7.0 * u, 3.0 * u, 6.2 * u, rgb(glass, 1.0));
+            draw_rectangle(hand.x - 0.7 * u, hand.y - 9.6 * u, 1.4 * u, 2.8 * u, rgb(shade(glass, 0.9), 1.0));
+            draw_rectangle(hand.x - 1.5 * u, hand.y - 5.0 * u, 3.0 * u, 2.0 * u, rgb((0.96, 0.94, 0.86), 1.0));
+            draw_rectangle(hand.x - 1.1 * u, hand.y - 6.8 * u, 0.6 * u, 5.6 * u, Color::new(1.0, 1.0, 1.0, 0.5));
+        }
+        Deposit::Can => {
+            draw_rectangle(hand.x - 1.7 * u, hand.y - 6.0 * u, 3.4 * u, 5.2 * u, rgb((0.82, 0.24, 0.22), 1.0));
+            for y in [-6.4, -1.2] {
+                draw_rectangle(hand.x - 1.6 * u, hand.y + y * u, 3.2 * u, 0.9 * u, rgb((0.80, 0.82, 0.86), 1.0));
+            }
+            draw_rectangle(hand.x - 1.2 * u, hand.y - 5.4 * u, 0.7 * u, 4.2 * u, Color::new(1.0, 1.0, 1.0, 0.45));
+        }
+    }
+    for i in 0..5 {
+        let angle = time * 1.8 + i as f32 * std::f32::consts::TAU / 5.0;
+        let size = (0.8 + 0.6 * (time * 9.0 + i as f32 * 2.0).sin()).max(0.2) * u;
+        let (x, y) = (hand.x + angle.cos() * 7.0 * u, hand.y - 5.0 * u + angle.sin() * 5.5 * u);
+        let gold = Color::new(1.0, 0.86, 0.35, 0.95);
+        draw_line(x - size, y, x + size, y, 0.5 * u, gold);
+        draw_line(x, y - size, x, y + size, 0.5 * u, gold);
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -336,6 +395,21 @@ fn draw_hat(b: &Body, hat: Hat, head: Vec2, head_z: f32, lean_f: f32, head_r: f3
             draw_circle(top.x - r * 0.3, top.y - r * 0.35, r * 0.4, rgb(shade(col, 1.25), 1.0));
             let visor = b.p(lean_f + 0.06, 0.0, head_z + head_r * 0.5);
             draw_ellipse(visor.x, visor.y + r * 0.1, r * 0.8, r * 0.26, 0.0, rgb(shade(col, 0.7), if facing { 1.0 } else { 0.0 }));
+        }
+        Hat::Denim => {
+            let col = (0.20, 0.40, 0.45);
+            draw_circle(top.x, top.y - r * 0.12, r * 1.06, rgb(shade(col, 0.82), 1.0));
+            draw_circle(top.x, top.y - r * 0.18, r * 0.98, rgb(col, 1.0));
+            draw_circle(top.x - r * 0.32, top.y - r * 0.45, r * 0.40, rgb(shade(col, 1.3), 1.0));
+            if facing {
+                let visor = b.p(lean_f + 0.065, 0.0, head_z + head_r * 0.52);
+                draw_ellipse(visor.x, visor.y + r * 0.10, r * 0.98, r * 0.30, 0.0, rgb(shade(col, 0.6), 1.0));
+                draw_ellipse(visor.x, visor.y + r * 0.02, r * 0.92, r * 0.22, 0.0, rgb(shade(col, 0.85), 1.0));
+                // Schriftzug, auf diese Größe nur als helle Striche
+                for (dx, dy, w) in [(-0.42, -0.62, 0.84), (-0.34, -0.38, 0.68)] {
+                    draw_line(top.x + dx * r, top.y + dy * r, top.x + (dx + w) * r, top.y + dy * r, r * 0.13, rgb((0.80, 0.84, 0.80), 0.85));
+                }
+            }
         }
         Hat::Beret => {
             let col = (0.7, 0.18, 0.2);
@@ -399,6 +473,14 @@ fn draw_gear(b: &Body, gear: Gear, arms: &[(Vec2, Vec2)], r: &Rig, time: f32) {
             let h = right_hand + vec2(0.0, b.px(2.0));
             draw_rectangle(h.x - b.px(1.8), h.y, b.px(3.6), b.px(2.6), rgb((0.55, 0.58, 0.62), 1.0));
             draw_rectangle(h.x - b.px(1.8), h.y, b.px(3.6), b.px(0.7), rgb((0.4, 0.42, 0.46), 1.0));
+        }
+        Gear::BottleBag => {
+            let h = left_hand + vec2(0.0, b.px(0.6));
+            for (dx, c) in [(-1.1, (0.36, 0.66, 0.42)), (0.9, (0.62, 0.42, 0.22))] {
+                draw_rectangle(h.x + b.px(dx) - b.px(0.45), h.y - b.px(1.7), b.px(0.9), b.px(2.4), rgb(c, 1.0));
+            }
+            draw_rectangle(h.x - b.px(2.4), h.y, b.px(4.8), b.px(4.2), rgb((0.80, 0.70, 0.52), 1.0));
+            draw_rectangle(h.x - b.px(2.4), h.y, b.px(4.8), b.px(0.7), rgb((0.62, 0.52, 0.36), 1.0));
         }
         Gear::Lantern => {
             let h = left_hand + vec2(0.0, b.px(1.5));

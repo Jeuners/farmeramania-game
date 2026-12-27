@@ -57,6 +57,20 @@ pub fn first_existing(paths: &[&str]) -> Option<PathBuf> {
     paths.iter().map(PathBuf::from).find(|p| p.is_file())
 }
 
+/// Öffnet eine Adresse im Standardbrowser.
+pub fn open_url(url: &str) -> Result<(), String> {
+    let mut command = match current_os() {
+        Os::Mac => std::process::Command::new("/usr/bin/open"),
+        Os::Windows => {
+            let mut c = std::process::Command::new("rundll32");
+            c.arg("url.dll,FileProtocolHandler");
+            c
+        }
+        Os::Linux => std::process::Command::new("xdg-open"),
+    };
+    command.arg(url).spawn().map(|_| ()).map_err(|_| format!("Der Browser ließ sich nicht öffnen. Adresse: {url}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

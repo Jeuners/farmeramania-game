@@ -16,6 +16,8 @@ pub enum PlaceKind {
     /// Gehege mit Tier
     Pen,
     Tree,
+    /// Mülltonne
+    Bin,
 }
 
 impl PlaceKind {
@@ -30,6 +32,7 @@ impl PlaceKind {
             PlaceKind::FlowerBed => "Blumenbeet",
             PlaceKind::Pen => "Gehege",
             PlaceKind::Tree => "Baum",
+            PlaceKind::Bin => "Mülltonne",
         }
     }
 }

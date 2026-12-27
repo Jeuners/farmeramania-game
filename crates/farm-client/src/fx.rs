@@ -106,6 +106,15 @@ impl FxParams {
         self
     }
 
+    /// Schneegärten sind schon fast weiß: am Tag weniger Belichtung und Überstrahlen, sonst verschwinden Figuren und Spuren.
+    pub fn for_snow(mut self, night: f32) -> Self {
+        let day = (1.0 - night).clamp(0.0, 1.0);
+        self.exposure *= 1.0 - 0.10 * day;
+        self.bloom_strength *= 1.0 - 0.65 * day;
+        self.bloom_threshold += 0.24 * day;
+        self
+    }
+
     /// Standardstimmung des Gartenbildes.
     pub fn standard(dpi: f32, reduced_motion: bool) -> Self {
         Self {
@@ -209,6 +218,14 @@ mod tests {
     fn reduced_motion_switches_the_grain_off() {
         assert_eq!(FxParams::standard(1.0, true).grain, 0.0);
         assert!(FxParams::standard(1.0, false).grain > 0.0);
+    }
+
+    #[test]
+    fn snow_is_toned_down_by_day_only() {
+        let base = FxParams::standard(1.0, false);
+        let (day, night) = (base.for_snow(0.0), base.for_snow(1.0));
+        assert!(day.exposure < base.exposure && day.bloom_strength < base.bloom_strength && day.bloom_threshold > base.bloom_threshold);
+        assert_eq!(night, base);
     }
 
     #[test]

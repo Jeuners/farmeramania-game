@@ -47,7 +47,7 @@ pub fn draw_bubbles(folk: &Folk, iso: &Iso, font: Option<&Font>, hide: Option<u3
         let alpha = (bubble.left / 0.5).clamp(0.0, 1.0);
         let width = measure_text(&bubble.text, font, size, 1.0).width + 14.0;
         let height = size as f32 + 10.0;
-        let (x, y) = (sx - width / 2.0, sy - BUBBLE_LIFT * iso.zoom.clamp(0.8, 1.6) - height);
+        let (x, y) = (sx - width / 2.0, sy - (BUBBLE_LIFT * iso.zoom.clamp(0.8, 1.6)).max(34.0 * iso.zoom) - height);
         draw_rectangle(x, y, width, height, Color::new(1.0, 0.99, 0.94, 0.95 * alpha));
         draw_rectangle_lines(x, y, width, height, 1.2, Color::new(0.25, 0.2, 0.12, alpha));
         draw_triangle(vec2(sx - 4.0, y + height), vec2(sx + 4.0, y + height), vec2(sx, y + height + 6.0), Color::new(1.0, 0.99, 0.94, 0.95 * alpha));
@@ -92,7 +92,7 @@ pub fn draw_thinking(agent: &Agent, iso: &Iso, time: f32) {
 }
 
 /// Ring unter der Figur und Infokarte neben der Maus. Gibt `true` zurück, wenn eine Karte gezeigt wurde.
-pub fn draw_hover(agent: &Agent, iso: &Iso, mouse: (f32, f32), bounds: (f32, f32, f32, f32), font: Option<&Font>) {
+pub fn draw_hover(agent: &Agent, extra: Option<String>, iso: &Iso, mouse: (f32, f32), bounds: (f32, f32, f32, f32), font: Option<&Font>) {
     let (sx, sy) = iso.to_screen(agent.pos.0, agent.pos.1);
     draw_ellipse_lines(sx, sy, 16.0 * iso.zoom.max(0.8), 8.0 * iso.zoom.max(0.8), 0.0, 2.0, Color::new(1.0, 0.9, 0.4, 0.9));
     let mut lines = vec![agent.name.clone(), format!("{} – {}", agent.role.label(), agent.activity.label())];
@@ -102,6 +102,7 @@ pub fn draw_hover(agent: &Agent, iso: &Iso, mouse: (f32, f32), bounds: (f32, f32
     if let Some(last) = agent.memory.last() {
         lines.push(format!("zuletzt: {last}"));
     }
+    lines.extend(extra);
     let size = 18.0;
     let width = lines.iter().map(|l| measure_text(l, font, size as u16, 1.0).width).fold(0.0, f32::max) + 20.0;
     let height = lines.len() as f32 * 24.0 + 12.0;

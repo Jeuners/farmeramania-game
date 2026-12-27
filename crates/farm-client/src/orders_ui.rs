@@ -68,7 +68,11 @@ pub fn grow_hint(catalog: &farm_core::Catalog, ware: &str) -> String {
         .filter(|i| i.revenue_item == ware || (i.revenue_item.is_empty() && i.id == ware))
         .min_by(|a, b| a.growth_secs.total_cmp(&b.growth_secs));
     match source {
-        Some(i) => format!("{} · {}", crate::names::display_name(&i.id), crate::shop::format_duration((i.growth_secs / 60.0).round() as u32)),
+        Some(i) => {
+            let time = crate::shop::format_duration((i.growth_secs / 60.0).round() as u32);
+            // Den Namen nur nennen, wenn die Ware anders heißt als das, was man anbaut
+            if crate::names::display_name(&i.id) == crate::names::ware_name(ware) { format!("braucht {time}") } else { format!("{} · {time}", crate::names::display_name(&i.id)) }
+        }
         None => "aus dem Stall / der Mühle".to_string(),
     }
 }
@@ -108,9 +112,10 @@ mod tests {
     }
 
     #[test]
-    fn the_grow_hint_names_the_fastest_source_or_the_stable() {
+    fn the_grow_hint_gives_the_time_and_a_source_only_if_it_differs() {
         let c = farm_core::Catalog::embedded().unwrap();
-        assert!(grow_hint(&c, "wheat").contains("Weizen"), "{}", grow_hint(&c, "wheat"));
+        assert_eq!(grow_hint(&c, "wheat"), "braucht 10m", "der Name steht schon darüber");
+        assert!(grow_hint(&c, "apple").starts_with("Apfelbaum"), "{}", grow_hint(&c, "apple"));
         assert_eq!(grow_hint(&c, "zzz_unbekannt"), "aus dem Stall / der Mühle");
     }
 }

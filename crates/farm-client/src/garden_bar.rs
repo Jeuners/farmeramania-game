@@ -23,15 +23,22 @@ pub(crate) struct BarButton {
     pub action: BarAction,
 }
 
+/// Platz eines Gartens in der Kaufreihenfolge; der Startgarten steht nicht in `GARDEN_ORDER` und kommt zuerst.
+fn garden_rank(layout: usize) -> usize {
+    GARDEN_ORDER.iter().position(|&l| l == layout).map_or(0, |i| i + 1)
+}
+
 impl Game {
     /// Gartenknöpfe: (lange Beschriftung, kurze Beschriftung, Aktion).
     fn garden_entries(&self) -> Vec<(String, String, Command)> {
         let state = self.backend.state();
-        let owned = state.owned_layouts();
+        // Gezählt wird in der Reihenfolge, in der man Gärten bekommt (der erste ist „Garten 1“), nicht nach der internen Form
+        let mut owned = state.owned_layouts();
+        owned.sort_by_key(|&layout| garden_rank(layout));
         let mut entries: Vec<(String, String, Command)> =
-            owned.iter().map(|&layout| (format!("Garten {}", layout + 1), (layout + 1).to_string(), Command::SwitchGarden { layout })).collect();
+            owned.iter().enumerate().map(|(i, &layout)| (format!("Garten {}", i + 1), (i + 1).to_string(), Command::SwitchGarden { layout })).collect();
         if let (Some(price), Some(next)) = (garden_price_centi(owned.len()), GARDEN_ORDER.iter().find(|l| !owned.contains(l))) {
-            let full = format!("+ Garten {} ({})", next + 1, money(price));
+            let full = format!("+ Garten {} ({})", owned.len() + 1, money(price));
             entries.push((full, "+".into(), Command::BuyGarden { layout: *next }));
         }
         entries
@@ -119,5 +126,17 @@ impl Game {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gardens_are_numbered_in_the_order_you_get_them() {
+        assert_eq!(garden_rank(GameState::new_game().garden.layout), 0);
+        let ranks: Vec<usize> = GARDEN_ORDER.iter().map(|&l| garden_rank(l)).collect();
+        assert_eq!(ranks, (1..=GARDEN_ORDER.len()).collect::<Vec<_>>());
     }
 }

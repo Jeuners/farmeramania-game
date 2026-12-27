@@ -30,6 +30,8 @@ pub fn weight(role: Role, tag: Tag) -> f32 {
         (Role::Passenger, Board) => 9.0,
         (Role::Passenger, Rest) => 3.0,
         (Role::Child, Explore) => 3.5,
+        (Role::Collector, Collect) => 11.0,
+        (Role::Collector, Explore) => 2.6,
         (Role::Villager, Explore) => 1.8,
         (_, Socialize) => 1.6,
         (_, Rest) => 1.0,

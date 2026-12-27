@@ -1,16 +1,35 @@
-Farmeramania für macOS
-======================
+Farmeramania für Mac
+====================
 
-1. Farmeramania-macOS.zip entpacken und Farmeramania.app in den Ordner „Programme“ ziehen.
-2. Beim ersten Start: Rechtsklick auf Farmeramania.app > „Öffnen“ > „Öffnen“.
-   Das Programm ist nicht notarisiert; ohne diesen Schritt meldet macOS „kann nicht geöffnet werden“.
-   Hilft das nicht: Systemeinstellungen > Datenschutz & Sicherheit > „Dennoch öffnen“.
-3. Spielen: Im Startmenü „Neues Spiel“. Klick auf eine Karte rechts wählt etwas aus, Klick aufs Feld pflanzt
-   oder erntet. Esc = Pause-Menü.
+Installieren
+  Farmeramania.app in den Ordner „Programme“ ziehen.
 
-Das Spiel läuft vollständig auf diesem Rechner, ein Server ist nicht nötig.
-Optional: Farmaradio braucht Internet; die Figuren-KI nutzt ein lokales Ollama (http://127.0.0.1:11434), falls vorhanden.
-Spielstand: ~/Library/Application Support/Farmeramania
+Erster Start
+  Die App ist (noch) nicht bei Apple notarisiert. Beim ersten Öffnen meldet macOS,
+  sie lasse sich nicht überprüfen. Dann:
+    1. „Fertig“ wählen.
+    2. Systemeinstellungen > Datenschutz & Sicherheit > ganz unten „Dennoch öffnen“.
+  Danach startet die App normal.
+  Alternative im Terminal:  xattr -dr com.apple.quarantine /Applications/Farmeramania.app
 
-Updates: standardmäßig aus. Einschalten im Startmenü unter „Updates“. Dann fragt das Spiel beim Start bei farmeramania.de
-nach einer neuen Fassung; installiert wird nur nach einem Klick. Die vorige Fassung bleibt im Datenordner unter „vorherige-version“.
+Spielen
+  Klick auf eine Karte rechts wählt etwas aus, Klick aufs Feld pflanzt oder erntet.
+  Rechte Maustaste halten und ziehen verschiebt die Karte. Esc öffnet das Pause-Menü.
+
+Helfer und Gespräche
+  Taste J schaltet den Erntehelfer ein: er erledigt den offenen Zugauftrag (pflanzen, ernten, liefern).
+  Klick auf eine Figur öffnet das Gespräch (Schnellantworten und Bitten, ohne KI).
+  Freie Gespräche (optional): Ollama installieren (https://ollama.com/download), einmal
+    ollama pull gemma3:4b
+  ausführen und Farmeramania starten. Das Spiel findet Ollama von selbst; alles bleibt auf
+  deinem Rechner. Ohne Ollama läuft das Spiel ganz normal.
+
+Spielstand
+  ~/Library/Application Support/Farmeramania – wird nach jeder Aktion gespeichert.
+
+Updates
+  Ausgeschaltet, bis du sie im Startmenü unter „Updates“ einschaltest. Dann fragt das Spiel beim Start bei
+  farmeramania.de nach einer neuen Fassung. Installiert wird nur, wenn du es anklickst.
+
+Das Spiel läuft komplett offline. Nur das Farmaradio braucht Internet.
+https://farmeramania.de

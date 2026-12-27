@@ -1,5 +1,5 @@
 #!/bin/bash
-# Baut Farmeramania.app für macOS und packt sie als dist/Farmeramania-macOS.zip.
+# Baut Farmeramania.app für macOS und packt sie als dist/Farmeramania.dmg und dist/Farmeramania-macOS.zip.
 # Läuft komplett lokal (offline-Spiel); der Online-Teil ist aus, bis FARM_ONLINE=1 gesetzt wird.
 #   deploy/mac/bundle.sh             -> nur für diesen Mac (arm64 oder x86_64)
 #   UNIVERSAL=1 deploy/mac/bundle.sh -> Apple Silicon + Intel (braucht: rustup target add x86_64-apple-darwin aarch64-apple-darwin)
@@ -10,7 +10,7 @@ export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
 
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 APP=dist/Farmeramania.app
-rm -rf "$APP" dist/Farmeramania-macOS.zip
+rm -rf "$APP" dist/Farmeramania-macOS.zip dist/Farmeramania.dmg
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 if [ "${UNIVERSAL:-0}" = 1 ]; then
@@ -63,4 +63,12 @@ PLIST
 codesign --force --deep --sign - "$APP"
 cp deploy/mac/LIESMICH.txt dist/LIESMICH-macOS.txt
 (cd dist && ditto -c -k --keepParent Farmeramania.app Farmeramania-macOS.zip)
-echo "Fertig: dist/Farmeramania.app und dist/Farmeramania-macOS.zip (Version $VERSION)"
+
+# Abbild zum Installieren: App, Verknüpfung „Programme“ und LIESMICH. Das ZIP ist für die Update-Funktion im Spiel.
+ABBILD=$(mktemp -d)
+ditto "$APP" "$ABBILD/Farmeramania.app"
+ln -s /Applications "$ABBILD/Programme"
+cp deploy/mac/LIESMICH.txt "$ABBILD/LIESMICH.txt"
+hdiutil create -quiet -volname Farmeramania -srcfolder "$ABBILD" -fs HFS+ -format UDZO -ov dist/Farmeramania.dmg
+rm -rf "$ABBILD"
+echo "Fertig: dist/Farmeramania.app, dist/Farmeramania.dmg und dist/Farmeramania-macOS.zip (Version $VERSION)"

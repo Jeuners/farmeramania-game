@@ -15,13 +15,15 @@ const BADGE_INSET: f32 = 5.0;
 
 /// Lagerzahl als kleine Plakette bündig in der rechten oberen Ecke (über dem Symbol, ohne es zu berühren).
 fn draw_stock_badge(have: u32, card: (f32, f32, f32), fonts: hud::Fonts) {
+    if have == 0 {
+        return; // „Lager 0“ auf jeder Karte wäre nur Unruhe
+    }
     let (x, y, w) = card;
     let label = format!("Lager {have}");
     let lw = measure_text(&label, fonts.bold, 12, 1.0).width + 12.0;
     let (bx, by) = (x + w - BADGE_INSET - lw, y + BADGE_INSET);
     ui::pill(bx, by, lw, BADGE_H, rgba(color::BG, 0.9));
-    let fg = if have > 0 { color::ACCENT } else { color::MUTED };
-    centered(&label, bx + lw / 2.0, by + 13.0, 12.0, rgba(fg, 1.0), fonts.bold);
+    centered(&label, bx + lw / 2.0, by + 13.0, 12.0, rgba(color::ACCENT, 1.0), fonts.bold);
 }
 
 fn centered(s: &str, cx: f32, y: f32, size: f32, c: Color, font: Option<&Font>) {
@@ -189,7 +191,7 @@ impl Game {
         let parts: Vec<(String, bool)> = recipe
             .ingredients
             .iter()
-            .map(|(ware, need)| (format!("{need}× {}", shop::display_name(ware)), state.inventory.get(ware).copied().unwrap_or(0) >= *need))
+            .map(|(ware, need)| (format!("{need}× {}", names::ware_name(ware)), state.inventory.get(ware).copied().unwrap_or(0) >= *need))
             .collect();
         let gap = 6.0;
         let widths: Vec<f32> = parts.iter().map(|(t, _)| measure_text(t, font, 13, 1.0).width).collect();

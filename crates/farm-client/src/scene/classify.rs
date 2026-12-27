@@ -124,7 +124,27 @@ pub struct AnimalStyle {
     pub size: f32,
 }
 
+/// Aussehen eines Tiers. Gezüchtete Rassen tragen die Farbe, die ihr Name verspricht, sonst sähe man den Zuchterfolg nicht.
 pub fn animal_style(id: &str) -> AnimalStyle {
+    let style = species_style(id);
+    match base_name(id).as_str() {
+        "brownchicken" => AnimalStyle { body: c(150, 88, 46), ..style },
+        "whiterabbit" => AnimalStyle { body: c(250, 249, 246), ..style },
+        "blacksheep" => AnimalStyle { body: c(54, 50, 52), accent: c(112, 104, 102), ..style },
+        "spottedcow" => AnimalStyle { accent: c(156, 82, 40), ..style },
+        "dwarfgoat" => AnimalStyle { body: c(188, 140, 92), accent: c(84, 60, 44), size: 0.6, ..style },
+        "pinkpig" => AnimalStyle { body: c(255, 128, 172), accent: c(226, 84, 134), ..style },
+        "mallardduck" => AnimalStyle { body: c(98, 122, 92), ..style },
+        "greygoose" => AnimalStyle { body: c(146, 146, 150), ..style },
+        "bronzeturkey" => AnimalStyle { body: c(190, 120, 46), ..style },
+        "chestnuthorse" => AnimalStyle { body: c(136, 52, 26), accent: c(84, 30, 18), ..style },
+        "woollyllama" => AnimalStyle { body: c(248, 240, 222), wool: true, ..style },
+        "greydonkey" => AnimalStyle { body: c(150, 152, 158), accent: c(74, 76, 82), ..style },
+        _ => style,
+    }
+}
+
+fn species_style(id: &str) -> AnimalStyle {
     let n = base_name(id);
     let base = AnimalStyle { plan: Plan::Quadruped, body: c(150, 120, 90), accent: c(70, 50, 40), spots: false, wool: false, horns: false, comb: false, size: 1.0 };
     let bird = |body, accent, comb, size| AnimalStyle { plan: Plan::Bird, body, accent, comb, size, ..base };
@@ -149,11 +169,17 @@ pub fn animal_style(id: &str) -> AnimalStyle {
     if has(&n, &["pork", "pig", "boar"]) {
         return AnimalStyle { body: c(244, 170, 170), accent: c(214, 120, 128), size: 1.05, ..base };
     }
-    if has(&n, &["horse", "donkey", "zebra", "llama", "camel", "giraffe", "moose", "reindeer"]) {
+    if has(&n, &["llama"]) {
+        return AnimalStyle { body: c(206, 176, 132), accent: c(120, 92, 64), size: 1.3, ..base };
+    }
+    if has(&n, &["donkey"]) {
+        return AnimalStyle { body: c(122, 102, 86), accent: c(58, 46, 40), size: 1.25, ..base };
+    }
+    if has(&n, &["horse", "zebra", "camel", "giraffe", "moose", "reindeer"]) {
         return AnimalStyle { body: c(150, 98, 60), accent: c(60, 38, 28), size: 1.45, ..base };
     }
     if has(&n, &["rabbit", "hare", "bunny", "hamster", "mouse", "squirrel"]) {
-        return AnimalStyle { plan: Plan::Rabbit, body: c(236, 230, 220), accent: c(240, 170, 180), size: 0.7, ..base };
+        return AnimalStyle { plan: Plan::Rabbit, body: c(178, 146, 112), accent: c(240, 170, 180), size: 0.7, ..base };
     }
     if has(&n, &["bear", "dog", "wolf", "fox", "feline", "cat", "lion", "tiger", "monkey", "panda"]) {
         return AnimalStyle { body: pick(&n, &[c(122, 84, 56), c(212, 140, 60), c(90, 90, 96), c(236, 226, 204)]), accent: c(48, 36, 30), size: 1.1, ..base };
@@ -180,10 +206,35 @@ pub enum Decor {
     Haystack,
     Gift,
     Pedestal,
+    Fence,
+    Scarecrow,
+    Well,
+    Windmill,
+    Birdhouse,
+    Statue,
+    FlowerPot,
+    Greenhouse,
+    Gazebo,
 }
 
 pub fn decor_kind(id: &str) -> Decor {
     let n = base_name(id);
+    // Genaue Namen zuerst: „birdhouse“ ist kein Haus und „flowerpot“ kein Fass
+    let exact = match n.as_str() {
+        "fence" => Some(Decor::Fence),
+        "scarecrow" => Some(Decor::Scarecrow),
+        "well" => Some(Decor::Well),
+        "windmill" => Some(Decor::Windmill),
+        "birdhouse" => Some(Decor::Birdhouse),
+        "statue" => Some(Decor::Statue),
+        "flowerpot" => Some(Decor::FlowerPot),
+        "greenhouse" => Some(Decor::Greenhouse),
+        "gazebo" => Some(Decor::Gazebo),
+        _ => None,
+    };
+    if let Some(kind) = exact {
+        return kind;
+    }
     if has(&n, &["pine", "fir", "spruce", "conifer"]) {
         Decor::Pine
     } else if has(&n, &["tree", "bush", "hedge", "oak", "birch"]) {
@@ -268,6 +319,20 @@ mod tests {
     }
 
     #[test]
+    fn every_bred_animal_looks_different_from_its_parents() {
+        let catalog = Catalog::embedded().unwrap();
+        let mut seen = 0;
+        for item in catalog.items() {
+            let Some(recipe) = catalog.breeding(&item.id) else { continue };
+            let (p, k) = (animal_style(&recipe.parent), animal_style(&recipe.child));
+            let diff = |a: Rgb, b: Rgb| (a.0 - b.0).abs() + (a.1 - b.1).abs() + (a.2 - b.2).abs();
+            assert!(diff(p.body, k.body) + diff(p.accent, k.accent) > 0.25, "{} sieht aus wie {}", recipe.child, recipe.parent);
+            seen += 1;
+        }
+        assert_eq!(seen, 12);
+    }
+
+    #[test]
     fn decor_names_map_to_fitting_models() {
         assert_eq!(decor_kind("firtree"), Decor::Pine);
         assert_eq!(decor_kind("igloo"), Decor::House);
@@ -275,6 +340,14 @@ mod tests {
         assert_eq!(decor_kind("parkbenchblue"), Decor::Bench);
         assert_eq!(decor_kind("barrelorange"), Decor::Barrel);
         assert_eq!(decor_kind("irgendwas"), Decor::Pedestal);
+    }
+
+    #[test]
+    fn no_decoration_in_the_shop_is_just_a_placeholder() {
+        let catalog = Catalog::embedded().unwrap();
+        for item in catalog.items().iter().filter(|i| i.kind == ItemKind::Vanity) {
+            assert_ne!(decor_kind(&item.id), Decor::Pedestal, "{} hat kein eigenes Modell", item.id);
+        }
     }
 
     #[test]

@@ -52,6 +52,7 @@ mod shop_draw;
 mod shop_grid;
 mod stats_ui;
 mod talk_ui;
+mod tips;
 mod ui;
 mod updates;
 mod varieties;
@@ -71,6 +72,8 @@ use iso::Iso;
 use footer_actions::Tool;
 use shop::{ShopItem, Tab, TABS};
 
+/// Freiwillige Unterstützung, öffnet nur den Browser.
+const SUPPORT_URL: &str = "https://paypal.me/jeuner";
 const BAR_H: f32 = 32.0;
 /// Reihenfolge, in der neue Gärten angeboten werden (Feld-Gärten zuerst, dann die anderen Typen).
 const GARDEN_ORDER: [usize; 14] = [4, 0, 3, 6, 9, 2, 5, 7, 8, 10, 11, 12, 13, 14];
@@ -116,16 +119,16 @@ fn describe(event: &Event) -> String {
     match event {
         Event::Planted { item, cost_centi, .. } => format!("{} gepflanzt (-{})", n(item), money(*cost_centi)),
         Event::Harvested { yield_item, yield_count, xp_centi, .. } => {
-            format!("geerntet: {yield_count}x {}, +{} XP", n(yield_item), money(*xp_centi))
+            format!("geerntet: {yield_count}x {}, +{} XP", names::ware_name(yield_item), money(*xp_centi))
         }
-        Event::Sold { item, quantity, coins_centi } => format!("{quantity}x {} verkauft (+{})", n(item), money(*coins_centi)),
+        Event::Sold { item, quantity, coins_centi } => format!("{quantity}x {} verkauft (+{})", names::ware_name(item), money(*coins_centi)),
         Event::LevelUp { level } => format!("Level {level} erreicht!"),
         Event::Removed { item, .. } => format!("{} entfernt", n(item)),
-        Event::GardenBought { layout, cost_centi } => format!("Garten {} gekauft (-{})", layout + 1, money(*cost_centi)),
+        Event::GardenBought { cost_centi, .. } => format!("Neuer Garten gekauft (-{})", money(*cost_centi)),
         Event::Upgraded { from, to } => format!("{} -> {}", n(from), n(to)),
         Event::Cleaned { dung, .. } => format!("ausgemistet: +{dung} Dünger"),
         Event::Fertilized { item, .. } => format!("{} gedüngt", n(item)),
-        Event::GardenSwitched { layout } => format!("Garten {}", layout + 1),
+        Event::GardenSwitched { .. } => "Garten gewechselt".to_string(),
         Event::ZoneUnlocked { zone, cost_centi } => format!("Zone {zone} gekauft (-{})", money(*cost_centi)),
         Event::Fed { item, .. } => format!("{} gefüttert", n(item)),
         Event::Watered { item, .. } => format!("{} gegossen", n(item)),
@@ -136,7 +139,7 @@ fn describe(event: &Event) -> String {
         Event::MillFinished { feed, amount } => format!("Mühle fertig: {amount}x {}-Futter", n(feed)),
         Event::MillCancelled { .. } => "Auftrag aus dem Stapel genommen, Zutaten zurück im Lager".to_string(),
         Event::FreightOffered { lines, reward_centi, .. } => {
-            let wares: Vec<String> = lines.iter().map(|(id, q)| format!("{q}x {}", shop::display_name(id))).collect();
+            let wares: Vec<String> = lines.iter().map(|(id, q)| format!("{q}x {}", names::ware_name(id))).collect();
             format!("Fracht am Bahnhof: {} (+{})", wares.join(", "), money(*reward_centi))
         }
         Event::FreightDelivered { reward_centi, xp_centi } => format!("Geliefert: +{} Münzen, +{} XP", money(*reward_centi), money(*xp_centi)),
@@ -210,6 +213,7 @@ struct Game {
     /// Zustand des Saatstuben-Fensters (Reiter, Auswahl, Umbenennen)
     seedlab: seedlab_ui::SeedlabWindow,
     helper: helper_run::HelperRun,
+    tips: tips::Tips,
     message: Option<(String, f64)>,
     banner: Option<(String, f64)>,
     /// Platz rechts in der Fußzeile, den das Farmaradio belegt (0 ohne Radio).
@@ -406,6 +410,7 @@ fn exit_on_error<T>(result: Result<T, String>) -> T {
 /// Baut das Spiel um ein Backend herum (Shop-Listen, Auswahl).
 fn build_game(backend: Box<dyn GameBackend>, social: Option<social::Social>, catalog: &Arc<Catalog>, ai: &ai_config::AiChoice, folk_file: PathBuf) -> Result<Game, String> {
     let shops = shop::build(catalog);
+    let tips = tips::Tips::new(folk_file.with_file_name("tipps.json"));
     let (people, warning) = people::People::with_ai(ai.clone(), folk_file);
     // Vorauswahl: die erste Saat (nicht der Acker, sonst legt der erste Klick nur einen leeren Acker an)
     let first_seed = demo::select_override().or_else(|| shops[0].iter().find(|i| i.id != farm_core::FIELD_ID).map(|i| i.id.clone()));
@@ -443,6 +448,7 @@ fn build_game(backend: Box<dyn GameBackend>, social: Option<social::Social>, cat
         mill: mill_ui::MillWindow::default(),
         seedlab: seedlab_ui::SeedlabWindow::default(),
         helper: helper_run::HelperRun::new(),
+        tips,
         message: warning.map(|w| (w, get_time())),
         banner: None,
         radio_w: 0.0,
@@ -559,7 +565,11 @@ async fn main() {
     let mut paused = std::env::var_os("FARM_PAUSE").is_some();
     // Tageslauf mit Nacht oder fester Tag (F3); `FARM_DAYCYCLE=0` startet mit festem Tag
     let mut day_cycle = std::env::var("FARM_DAYCYCLE").map_or(true, |v| v != "0");
+    // `FARM_BENCH=<bilder>` misst die Rechenzeit je Bild und beendet sich (Entwickler)
+    let bench: Option<usize> = std::env::var("FARM_BENCH").ok().and_then(|v| v.parse().ok());
+    let mut bench_ms: Vec<f64> = Vec::new();
     loop {
+        let frame_start = std::time::Instant::now();
         if is_key_pressed(KeyCode::F3) {
             day_cycle = !day_cycle;
         }
@@ -596,7 +606,11 @@ async fn main() {
                 let params = fx::FxParams::standard(screen_dpi_scale(), game.reduced_motion);
                 let light = scene::light::current();
                 let glows = scene::light::take_glows();
-                fx.end(&params.with_light(light.tint, light.exposure, light.night), get_time() as f32, &glows);
+                let mut graded = params.with_light(light.tint, light.exposure, light.night);
+                if scene::theme_for(game.backend.state().garden.layout) == scene::Theme::Winter {
+                    graded = graded.for_snow(light.night);
+                }
+                fx.end(&graded, get_time() as f32, &glows);
                 if !fx.enabled {
                     glows.iter().for_each(|g| fx::draw_glow(g, 0.55)); // ohne Nachbearbeitung: Lichter direkt aufs Bild
                 }
@@ -607,6 +621,7 @@ async fn main() {
                     game.draw_freight(font.as_ref(), ui.fonts.bold.as_ref());
                     game.draw_tooltip(font.as_ref());
                     game.draw_hud(font.as_ref(), ui.fonts.bold.as_ref());
+                    game.draw_tip(hud::Fonts { body: font.as_ref(), bold: ui.fonts.bold.as_ref() });
                     if game.radio_w > 0.0 {
                         radio::draw(&radio, &radio_box, hud::Fonts { body: font.as_ref(), bold: ui.fonts.bold.as_ref() }, pointer(), get_time() as f32);
                     }
@@ -662,6 +677,11 @@ async fn main() {
                 match action {
                     menu::Action::None => {}
                     menu::Action::Quit => std::process::exit(0),
+                    menu::Action::Support => {
+                        if let Err(e) = platform::open_url(SUPPORT_URL) {
+                            menu.error = Some(e);
+                        }
+                    }
                     menu::Action::Restart(program) => match farm_update::install::start(&program) {
                         Ok(()) => std::process::exit(0),
                         Err(e) => menu.error = Some(e),
@@ -700,6 +720,16 @@ async fn main() {
         } else if frames == demo::autoshot_frames() {
             if let Some(path) = demo::autoshot_path() {
                 get_screen_data().export_png(&path);
+                std::process::exit(0);
+            }
+        }
+        if let Some(n) = bench {
+            let cpu = frame_start.elapsed().as_secs_f64() * 1000.0;
+            bench_ms.push(cpu);
+            if bench_ms.len() >= n {
+                bench_ms.sort_by(f64::total_cmp);
+                let at = |q: f64| bench_ms[((bench_ms.len() - 1) as f64 * q) as usize];
+                println!("Bildzeit (CPU) Median {:.2} ms, 95 % {:.2} ms, längstes {:.2} ms, {} Bilder", at(0.5), at(0.95), at(1.0), bench_ms.len());
                 std::process::exit(0);
             }
         }

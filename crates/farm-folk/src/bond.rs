@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::agent::Role;
+use crate::agent::{Deposit, Role};
 
 pub const MAX_MEMORIES: usize = 12;
 pub const MAX_TRUST: i8 = 5;
@@ -110,6 +110,26 @@ impl Bond {
     }
 }
 
+/// Jeuners Pfandfunde in diesem Spielstand, über alle Gärten zusammen.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DepositCount {
+    #[serde(default)]
+    pub bottles: u32,
+    #[serde(default)]
+    pub cans: u32,
+}
+
+impl DepositCount {
+    pub fn total(self) -> u32 {
+        self.bottles.saturating_add(self.cans)
+    }
+
+    pub fn add(&mut self, what: Deposit) {
+        let n = if what == Deposit::Can { &mut self.cans } else { &mut self.bottles };
+        *n = n.saturating_add(1);
+    }
+}
+
 /// Alle Beziehungen eines Spielstands: je Garten (Layout) eine pro Rolle.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FolkBook {
@@ -117,6 +137,8 @@ pub struct FolkBook {
     pub version: u32,
     #[serde(default)]
     pub gardens: BTreeMap<usize, Vec<Bond>>,
+    #[serde(default)]
+    pub deposit: DepositCount,
 }
 
 impl FolkBook {
@@ -155,6 +177,17 @@ mod tests {
         }
         assert_eq!(b.trust, MAX_TRUST);
         assert_eq!(b.talks, 103);
+    }
+
+    #[test]
+    fn deposits_are_counted_saved_and_missing_in_old_files() {
+        let mut book: FolkBook = serde_json::from_str(r#"{"version":1,"gardens":{}}"#).unwrap();
+        assert_eq!(book.deposit.total(), 0);
+        for what in [Deposit::Bottle, Deposit::Can, Deposit::Bottle] {
+            book.deposit.add(what);
+        }
+        let again: FolkBook = serde_json::from_str(&serde_json::to_string(&book).unwrap()).unwrap();
+        assert_eq!((again.deposit.bottles, again.deposit.cans, again.deposit.total()), (2, 1, 3));
     }
 
     #[test]

@@ -55,5 +55,6 @@ jobs:
         with:
           name: Farmeramania-macOS
           path: |
+            dist/Farmeramania.dmg
             dist/Farmeramania-macOS.zip
             dist/LIESMICH-macOS.txt

@@ -152,6 +152,11 @@ impl Game {
         let by = y0 + 190.0 + if tiles.len() > 8 { 84.0 } else { 0.0 };
         self.draw_top_list("Meistgeerntet", &s.harvested, (x0, by, half), fonts);
         self.draw_top_list("Meistverkauft", &s.sold, (x0 + half + 24.0, by, half), fonts);
+        let found = self.people.deposit();
+        if found.total() > 0 {
+            let line = format!("Jeuners Pfandfunde: {} ({} Flaschen, {} Dosen)", hud::format_int(u64::from(found.total())), found.bottles, found.cans);
+            text(&line, x0, card.1 + card.3 - 18.0, 15.0, rgba(color::MUTED, 1.0), fonts.body);
+        }
     }
 
     /// Titel und bis zu fünf Balken mit Symbol, Name und Menge.
@@ -169,7 +174,7 @@ impl Game {
             draw_model_icon_sized(&self.catalog, item, x0 + 18.0, y + 22.0, 0.9);
             let n = hud::format_int(*count);
             let room = width - 44.0 - text_w(&n, 15.0, fonts.bold) - S8;
-            let (name, _) = shop::fit_text(&shop::display_name(item), room, &[15.0], |t, s| text_w(t, s, fonts.body));
+            let (name, _) = shop::fit_text(&names::ware_name(item), room, &[15.0], |t, s| text_w(t, s, fonts.body));
             text(&name, x0 + 44.0, y + 20.0, 15.0, rgba(color::TEXT, 1.0), fonts.body);
             text(&n, x0 + width - text_w(&n, 15.0, fonts.bold), y + 20.0, 15.0, rgba(color::TEXT, 1.0), fonts.bold);
             let bar = (x0 + 44.0, y + 26.0, width - 44.0, 8.0);

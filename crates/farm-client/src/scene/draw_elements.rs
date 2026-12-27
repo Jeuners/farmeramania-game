@@ -287,7 +287,37 @@ pub fn draw_element(e: &Element, pal: &Palette, theme: Theme, iso: &Iso, time: f
         Kind::Well => draw_well(e, iso, yaw),
         Kind::Scarecrow => draw_scarecrow(e, iso, yaw, time),
         Kind::Flowers => draw_flower_bed(e, theme, iso, time),
+        Kind::Bin => draw_bin(e, iso),
     }
+}
+
+thread_local! {
+    static EMPTY_BINS: std::cell::RefCell<Vec<(f32, f32)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Welche Mülltonnen gerade leer sind (Gartenkoordinaten); alle anderen quellen etwas über.
+pub fn set_empty_bins(spots: Vec<(f32, f32)>) {
+    EMPTY_BINS.with(|b| *b.borrow_mut() = spots);
+}
+
+/// Grüne Mülltonne auf Rollen. Voll: Deckel steht offen, ein Sack und eine Flasche schauen heraus.
+fn draw_bin(e: &Element, iso: &Iso) {
+    let empty = EMPTY_BINS.with(|b| b.borrow().iter().any(|&(x, y)| (x - e.x).abs() < 0.01 && (y - e.y).abs() < 0.01));
+    let green = (0.24, 0.44, 0.33);
+    shadow(iso, e.x, e.y, 0.2, 0.2);
+    yaw_box(iso, e.x, e.y, 0.0, 0.22, 0.24, 1.0, 11.0, green);
+    yaw_box(iso, e.x, e.y, 0.0, 0.25, 0.27, 11.5, 1.2, shade(green, 0.8));
+    if empty {
+        yaw_box(iso, e.x, e.y, 0.0, 0.25, 0.27, 12.7, 1.0, shade(green, 1.15));
+        return;
+    }
+    yaw_box(iso, e.x - 0.12, e.y - 0.12, 0.0, 0.05, 0.25, 12.5, 7.0, shade(green, 1.1));
+    let z = iso.zoom;
+    let sack = proj(iso, e.x, e.y, 13.5);
+    draw_circle(sack.x, sack.y, 5.2 * z, rgb((0.20, 0.20, 0.23), 1.0));
+    draw_circle(sack.x - 1.4 * z, sack.y - 1.6 * z, 2.2 * z, rgb((0.34, 0.34, 0.38), 1.0));
+    let neck = proj(iso, e.x + 0.05, e.y - 0.02, 16.0);
+    draw_line(neck.x, neck.y + 3.0 * z, neck.x + 1.6 * z, neck.y - 4.0 * z, 2.2 * z, rgb((0.36, 0.66, 0.42), 1.0));
 }
 
 /// Zufallszahl 0..1 aus Ort und Index; gleiche Pflanze, gleiches Aussehen.

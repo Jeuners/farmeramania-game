@@ -40,8 +40,28 @@ fn pick<T: Copy>(rng: &mut Rng, items: &[T]) -> T {
     items[rng.below(items.len())]
 }
 
+/// Jeuner sieht in jedem Garten gleich aus: Jeanskappe, Dreitagebart, graugrünes T-Shirt.
+fn jeuner() -> (String, String, Look) {
+    let look = Look {
+        skin: (0.86, 0.64, 0.51),
+        hair: (0.42, 0.37, 0.33),
+        hair_style: 0,
+        shirt: (0.52, 0.56, 0.49),
+        trousers: (0.23, 0.29, 0.40),
+        hat: Hat::Denim,
+        gear: Gear::BottleBag,
+        height: 1.08,
+        dress: false,
+        beard: Some((0.50, 0.45, 0.41)),
+    };
+    ("Jeuner".into(), "Geht gern spazieren und lässt kein Pfand liegen.".into(), look)
+}
+
 /// Name, Beschreibung und Aussehen für eine Figur der Rolle `role`.
 pub fn make_person(rng: &mut Rng, role: Role) -> (String, String, Look) {
+    if role == Role::Collector {
+        return jeuner();
+    }
     let female = match role {
         Role::Gardener => true,
         Role::Farmer | Role::StationMaster => false,
@@ -65,6 +85,7 @@ pub fn make_person(rng: &mut Rng, role: Role) -> (String, String, Look) {
         gear: Gear::None,
         height: if role == Role::Child { 0.66 } else { 0.95 + rng.range(0.0, 0.12) },
         dress: female && role != Role::Child && rng.chance(0.7),
+        beard: None,
     };
     match role {
         Role::Farmer => {
@@ -99,6 +120,7 @@ pub fn make_person(rng: &mut Rng, role: Role) -> (String, String, Look) {
             look.shirt = pick(rng, &[(0.95, 0.5, 0.3), (0.3, 0.7, 0.9), (0.95, 0.85, 0.3), (0.7, 0.4, 0.8)]);
             look.hat = if rng.chance(0.4) { Hat::Cap } else { Hat::None };
         }
+        Role::Collector => {} // steht oben fest
     }
     (name, persona, look)
 }
@@ -128,6 +150,14 @@ mod tests {
         let child = make_person(&mut r, Role::Child).2;
         assert!(child.height < 0.8);
         assert!(make_person(&mut r, Role::Gardener).2.dress);
+    }
+
+    #[test]
+    fn jeuner_always_looks_the_same() {
+        let (a, b) = (make_person(&mut Rng::new(1), Role::Collector), make_person(&mut Rng::new(99), Role::Collector));
+        assert_eq!(a, b);
+        assert_eq!((a.0.as_str(), a.2.hat, a.2.gear), ("Jeuner", Hat::Denim, Gear::BottleBag));
+        assert!(a.2.beard.is_some());
     }
 
     #[test]

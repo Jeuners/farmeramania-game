@@ -34,6 +34,7 @@ impl HelperRun {
             gear: Gear::Basket,
             height: 0.95,
             dress: false,
+            beard: None,
         };
         let agent = Agent::new(HELPER_ID, "Helfer".into(), Role::Farmer, "fleißiger Helfer".into(), look, (10.5, 10.5));
         Self { on: false, note: "aus".into(), agent, next_at: 0.0, pending: None, work_until: 0.0 }

@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use crate::agent::{Activity, Agent, Bubble, Plan, Role, Task, Work};
+use crate::agent::{Activity, Agent, Bubble, Deposit, Plan, Role, Task, Work};
 use crate::brain::{Brain, Choice, Decision, Intent, Observation, Tag, Then, TrainInfo};
 use crate::nav::NavGrid;
 use crate::names::make_person;
@@ -24,6 +24,15 @@ const PATH_COST: f32 = 0.45;
 const BUBBLE_SECS: f32 = 3.5;
 /// So viele noch nicht abgeholte Tätigkeiten werden höchstens aufbewahrt (für Abnehmer, die nie abholen).
 const MAX_WORK: usize = 32;
+/// So lange braucht eine geleerte Mülltonne, bis wieder etwas darin ist.
+const BIN_REFILL_SECS: f32 = 75.0;
+/// So lange darf eine Figur auf der Stelle laufen, bevor sie die Ecke schneidet.
+const STALL_SECS: f32 = 0.8;
+const RUMMAGE_SECS: f32 = 3.5;
+const CHEER_SECS: f32 = 2.8;
+/// Wie oft eine volle Tonne Pfand enthält, und wie oft es davon eine Dose ist.
+const DEPOSIT_CHANCE: f32 = 0.65;
+const CAN_SHARE: f32 = 0.35;
 
 fn dist(a: Pt, b: Pt) -> f32 {
     ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
@@ -89,6 +98,9 @@ pub struct Folk {
     requests: HashMap<u32, String>,
     /// Tätigkeiten an einem Ort, die die Außenwelt abholen kann (siehe `take_work`)
     work: Vec<Work>,
+    /// Wann welche Mülltonne zuletzt geleert wurde (Folk-Zeit); fehlt sie hier, ist sie voll
+    emptied: HashMap<String, f32>,
+    finds: Vec<(Deposit, Pt)>,
 }
 
 impl Folk {
@@ -108,6 +120,48 @@ impl Folk {
             held: HashSet::new(),
             requests: HashMap::new(),
             work: Vec::new(),
+            emptied: HashMap::new(),
+            finds: Vec::new(),
+        }
+    }
+
+    /// Pfandfunde seit dem letzten Abruf mit dem Ort, an dem gejubelt wird.
+    pub fn take_finds(&mut self) -> Vec<(Deposit, Pt)> {
+        std::mem::take(&mut self.finds)
+    }
+
+    /// Ist in dieser Mülltonne wieder etwas drin?
+    pub fn bin_is_full(&self, id: &str) -> bool {
+        self.emptied.get(id).is_none_or(|t| self.time - t >= BIN_REFILL_SECS)
+    }
+
+    /// Die Figur bleibt kurz stehen und winkt (nicht, während sie im Zug sitzt oder etwas tut).
+    pub fn wave(&mut self, id: u32, secs: f32) {
+        let Some(a) = self.agents.iter_mut().find(|a| a.id == id && matches!(a.activity, Activity::Idle | Activity::Walking)) else { return };
+        a.plan = None;
+        a.progress = 0.0;
+        a.activity = Activity::Working(Task::Wave);
+        a.timer = secs;
+        a.set_duration(secs);
+    }
+
+    /// Die Tonne ist durchsucht: leer machen, Fund bestimmen und bei Erfolg jubeln.
+    fn finish_rummage(&mut self, idx: usize) {
+        let Some(bin) = self.agents[idx].work_at.take() else { return };
+        self.emptied.insert(bin, self.time);
+        let found = self.rng.chance(DEPOSIT_CHANCE).then(|| if self.rng.chance(CAN_SHARE) { Deposit::Can } else { Deposit::Bottle });
+        let line = crate::lines::find_line(found, self.rng.below(1000) as u32);
+        let a = &mut self.agents[idx];
+        a.bubble = Some(Bubble { text: line.into(), left: BUBBLE_SECS });
+        a.holding = found;
+        if let Some(what) = found {
+            a.activity = Activity::Working(Task::Cheer);
+            a.timer = CHEER_SECS;
+            a.set_duration(CHEER_SECS);
+            a.remember(if what == Deposit::Can { "hat eine Pfanddose gefunden" } else { "hat eine Pfandflasche gefunden" });
+            if self.finds.len() < MAX_WORK {
+                self.finds.push((what, a.pos));
+            }
         }
     }
 
@@ -189,6 +243,8 @@ impl Folk {
             Some(path) => {
                 let mut path: VecDeque<Pt> = path.into();
                 path.pop_front(); // erster Punkt = aktuelle Position
+                self.agents[idx].closest = f32::INFINITY;
+                self.agents[idx].stalled = 0.0;
                 self.agents[idx].plan = Some(Plan { path, ..plan });
             }
             None => self.give_up(idx),
@@ -243,6 +299,7 @@ impl Folk {
             Role::Keeper => &[PlaceKind::Pen, PlaceKind::Barn],
             Role::Gardener => &[PlaceKind::FlowerBed, PlaceKind::House],
             Role::Villager | Role::Child => &[PlaceKind::House, PlaceKind::Pond, PlaceKind::Bench],
+            Role::Collector => &[PlaceKind::Bin, PlaceKind::Bench],
         };
         let candidates: Vec<Pt> = self.world.places.iter().filter(|p| kinds.contains(&p.kind)).map(|p| p.approach).collect();
         let base = if candidates.is_empty() {
@@ -397,9 +454,14 @@ impl Folk {
                 a.timer -= dt;
                 a.progress = (a.progress + dt / a.duration().max(0.1)).min(1.0);
                 if a.timer <= 0.0 {
+                    let rummaged = a.activity == Activity::Working(Task::Rummage);
                     a.activity = Activity::Idle;
                     a.progress = 0.0;
                     a.timer = 0.0;
+                    a.holding = None;
+                    if rummaged {
+                        self.finish_rummage(idx);
+                    }
                 }
             }
         }
@@ -419,13 +481,24 @@ impl Folk {
         }
         if d <= step.max(ARRIVE_EPS) {
             a.pos = target;
+            a.closest = f32::INFINITY;
+            a.stalled = 0.0;
             if let Some(plan) = &mut a.plan {
                 plan.path.pop_front();
             }
         } else {
             let next = (a.pos.0 + (target.0 - a.pos.0) / d * step, a.pos.1 + (target.1 - a.pos.1) / d * step);
-            // Sicherheitsnetz: nie in gesperrtes Gelände treten (Ecken des Rasters)
-            a.pos = if self.nav.is_free(next) { next } else { self.nav.nearest_free(next).unwrap_or(a.pos) };
+            // Kommt die Figur dem Wegpunkt nicht mehr näher, schiebt das Sicherheitsnetz sie an einer Ecke immer wieder zurück
+            // (dann bis zum nächsten Wegpunkt durchgehen lassen, sonst wird sie sofort wieder zurückgeschoben)
+            if a.stalled <= STALL_SECS && d < a.closest - 0.02 {
+                a.closest = d;
+                a.stalled = 0.0;
+            } else {
+                a.stalled += dt;
+            }
+            let cut_corner = a.stalled > STALL_SECS;
+            // Sicherheitsnetz: nie in gesperrtes Gelände treten (Ecken des Rasters), außer sie hinge sonst für immer fest
+            a.pos = if cut_corner || self.nav.is_free(next) { next } else { self.nav.nearest_free(next).unwrap_or(a.pos) };
             a.walk_phase += step * 4.6;
         }
         if self.agents[idx].plan.as_ref().is_some_and(|p| p.path.is_empty()) {
@@ -448,6 +521,7 @@ impl Folk {
         };
         let a = &mut self.agents[idx];
         a.progress = 0.0;
+        a.work_at = plan.place.clone();
         match plan.then {
             Then::Idle(t) => {
                 a.activity = Activity::Idle;
@@ -502,6 +576,10 @@ impl Folk {
         for i in 0..n {
             for j in (i + 1)..n {
                 if !self.agents[i].is_visible() || !self.agents[j].is_visible() {
+                    continue;
+                }
+                // Zwei, die sich auf einem schmalen Weg gegenüberstehen, schöben sich sonst endlos zurück: aneinander vorbeilassen
+                if self.agents[i].stalled > STALL_SECS || self.agents[j].stalled > STALL_SECS {
                     continue;
                 }
                 let (pi, pj) = (self.agents[i].pos, self.agents[j].pos);
@@ -589,6 +667,8 @@ impl Folk {
         let a = &mut self.agents[idx];
         let mut path: VecDeque<Pt> = path.into();
         path.pop_front(); // erster Punkt = aktuelle Position
+        a.closest = f32::INFINITY;
+        a.stalled = 0.0;
         a.plan = Some(Plan { path, then, place });
         a.activity = Activity::Walking;
     }
@@ -721,6 +801,11 @@ impl Folk {
                     } else {
                         out.push(go(Tag::Rest, "wait", p, Then::Idle(5.0), "Am Bahnsteig auf den Zug warten".into()));
                     }
+                }
+            }
+            Role::Collector => {
+                for p in nearest(PlaceKind::Bin, None).into_iter().filter(|p| self.bin_is_full(&p.id)).take(1) {
+                    out.push(go(Tag::Collect, "rummage", p, Then::Work(Task::Rummage, RUMMAGE_SECS), "Die Mülltonne leeren und nach Pfand schauen".into()));
                 }
             }
             Role::Villager | Role::Child => {

@@ -36,6 +36,12 @@ impl Game {
         // Kamera: dem Ziel folgen, Zoom nachziehen und ein Rütteln abbauen (setzt Ursprung und Zoom)
         let time = get_time() as f32;
         self.cam.update(&mut self.iso, self.reduced_motion, get_frame_time(), time);
+        if let Some(agent) = demo::follow().and_then(|name| self.people.folk().agents().iter().find(|a| a.name == name)) {
+            self.iso.zoom = demo::zoom_override().unwrap_or(3.0);
+            self.iso.origin = (0.0, 0.0);
+            let (x, y) = self.iso.to_screen(agent.pos.0, agent.pos.1);
+            self.iso.origin = (screen_width() * 0.5 - x, screen_height() * 0.6 - y);
+        }
         scene::draw_world(time); // Himmel, Ferne und Boden statt der schwarzen Leere
         scene::draw_base(&scene, &self.iso, time);
         let (mx, my) = pointer();
@@ -74,6 +80,7 @@ impl Game {
         if let Some(train) = self.scenery.train_info(layout_index) {
             self.people.update(get_frame_time(), train);
         }
+        scene::set_empty_bins(self.people.empty_bins());
         scene::draw_footpaths(self.people.folk().footpaths(), &self.iso);
         let mut figures = self.people.folk().agents().to_vec();
         figures.extend(self.helper_figure());
@@ -227,7 +234,9 @@ impl Game {
         }
         if let Some(agent) = people_ui::agent_under(self.people.folk(), &self.iso, (mx, my)) {
             let bounds = (0.0, HUD_H + BAR_H, self.panel_x(), screen_height() - FOOTER_H - HUD_H - BAR_H);
-            people_ui::draw_hover(&agent, &self.iso, (mx, my), bounds, font);
+            let count = self.people.deposit();
+            let extra = (agent.role == farm_folk::agent::Role::Collector).then(|| format!("Pfand gefunden: {} ({} Flaschen, {} Dosen)", count.total(), count.bottles, count.cans));
+            people_ui::draw_hover(&agent, extra, &self.iso, (mx, my), bounds, font);
             return;
         }
         let (gx, gy) = self.iso.from_screen(mx, my);
@@ -259,7 +268,7 @@ impl Game {
         }
         if item.is_harvestable() {
             let product = if item.revenue_item.is_empty() { item.id.as_str() } else { item.revenue_item.as_str() };
-            lines.push(format!("Ertrag: {}x {}, +{} XP", item.revenue.round(), shop::display_name(product), money(harvest_xp_centi(item, state.level(&self.catalog)))));
+            lines.push(format!("Ertrag: {}x {}, +{} XP", item.revenue.round(), names::ware_name(product), money(harvest_xp_centi(item, state.level(&self.catalog)))));
         }
         if plot.dirty {
             lines.push("Mist liegt: C zum Ausmisten".to_string());
@@ -334,7 +343,7 @@ impl Game {
         if self.time_offset > 0 {
             chips.push(hud::Chip { label: "Zeitraffer".into(), value: format!("+{} min", self.time_offset / 60), warn: false, priority: 1 });
         }
-        let mut stock: Vec<(String, u32)> = state.inventory.iter().map(|(k, v)| (shop::display_name(k).to_string(), *v)).collect();
+        let mut stock: Vec<(String, u32)> = state.inventory.iter().map(|(k, v)| (names::ware_name(k), *v)).collect();
         stock.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         hud::HudModel { coins: hud::format_money(state.coins), level: state.level(&self.catalog), xp_frac, xp_text, chips, stock }
     }
@@ -353,7 +362,7 @@ impl Game {
     pub(crate) fn ware_label(&self, id: &str) -> String {
         match farm_core::variety_line(id) {
             Some(v) => self.backend.state().seedlab.variety(v).map_or_else(|| "Sorte (verworfen)".into(), |v| format!("Pracht: {}", varieties::short_name(v))),
-            None => shop::display_name(id),
+            None => names::ware_name(id),
         }
     }
 

@@ -311,6 +311,8 @@ impl Ui {
                 pill(x, y, w, h, rgba(border, 1.0));
                 pill(x + 2.0, y + 2.0, w - 4.0, h - 4.0, rgba(mix(color::BG, color::SURFACE_HI, amount), 1.0));
             }
+            // Ohne eigene Fläche läge die Schrift direkt auf dem gelben Fokusring
+            Kind::Quiet if focused => pill(x, y, w, h, rgba(color::SURFACE_HI, 1.0)),
             Kind::Quiet => {}
         }
         let text_color = match kind {

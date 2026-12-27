@@ -6,7 +6,7 @@ use macroquad::prelude::*;
 
 use super::classify::{self, AnimalStyle, Decor, Plan, PlantClass, TreeClass};
 use super::draw::{proj, quad, rgb, shade};
-use super::draw_elements::{draw_element, shadow, wind, yaw_box};
+use super::draw_elements::{draw_element, gable_roof, shadow, wind, yaw_box};
 use super::theme::{Rgb, Theme};
 use super::variety::{self, Look};
 use super::{Element, Kind};
@@ -504,6 +504,82 @@ fn draw_decor(m: &Model, iso: &Iso, time: f32) {
                 dot(iso, gx, gy, 4.0, 2.6, if i % 2 == 0 { classify::accent_color(m.id) } else { (1.0, 0.9, 0.4) }, 1.0);
             }
         }
+        Decor::Well => draw_element(&element(Kind::Well, 1.0), &palette, Theme::Meadow, iso, time),
+        Decor::Scarecrow => draw_element(&element(Kind::Scarecrow, 1.15), &palette, Theme::Meadow, iso, time),
+        Decor::Fence => {
+            let wood = (0.66, 0.46, 0.27);
+            for dx in [-0.42_f32, -0.14, 0.14, 0.42] {
+                yaw_box(iso, x + dx, y, 0.0, 0.08, 0.06, 0.0, 12.0, shade(wood, 1.05));
+            }
+            for z in [3.5, 8.0] {
+                yaw_box(iso, x, y + 0.04, 0.0, 0.98, 0.03, z, 1.8, wood);
+            }
+        }
+        Decor::Birdhouse => {
+            let wood = (0.62, 0.43, 0.26);
+            shadow(iso, x, y, 0.16, 0.18);
+            yaw_box(iso, x, y, 0.0, 0.07, 0.07, 0.0, 17.0, shade(wood, 0.8));
+            yaw_box(iso, x, y, 0.0, 0.26, 0.24, 17.0, 8.0, wood);
+            dot(iso, x, y + 0.13, 21.5, 1.5, (0.16, 0.11, 0.08), 1.0);
+            gable_roof(iso, x, y, 0.0, 0.34, 0.36, 25.0, 5.5, (0.70, 0.27, 0.22));
+        }
+        Decor::Statue => {
+            let stone = (0.74, 0.74, 0.72);
+            shadow(iso, x, y, 0.3, 0.2);
+            yaw_box(iso, x, y, 0.0, 0.46, 0.46, 0.0, 4.0, shade(stone, 0.86));
+            yaw_box(iso, x, y, 0.0, 0.32, 0.32, 4.0, 5.0, shade(stone, 0.94));
+            yaw_box(iso, x, y, 0.0, 0.15, 0.20, 9.0, 11.0, stone);
+            yaw_box(iso, x, y + 0.13, 0.0, 0.06, 0.06, 12.0, 8.0, shade(stone, 0.95));
+            yaw_box(iso, x, y - 0.13, 0.0, 0.06, 0.06, 16.0, 10.0, shade(stone, 0.95));
+            blob(iso, x, y, 23.0, 3.2, stone);
+        }
+        Decor::FlowerPot => {
+            shadow(iso, x, y, 0.2, 0.18);
+            yaw_box(iso, x, y, 0.0, 0.26, 0.26, 0.0, 7.0, (0.78, 0.42, 0.27));
+            yaw_box(iso, x, y, 0.0, 0.31, 0.31, 7.0, 1.8, (0.86, 0.49, 0.32));
+            for (dx, dy, z, color) in [(-0.07, 0.0, 13.0, (0.92, 0.33, 0.40)), (0.08, -0.04, 15.0, (0.98, 0.80, 0.30)), (0.02, 0.09, 12.0, (0.72, 0.45, 0.86))] {
+                let (foot, head) = (proj(iso, x, y, 8.5), proj(iso, x + dx, y + dy, z));
+                draw_line(foot.x, foot.y, head.x, head.y, 1.4 * iso.zoom, rgb((0.26, 0.55, 0.28), 1.0));
+                dot(iso, x + dx, y + dy, z, 2.8, color, 1.0);
+                dot(iso, x + dx, y + dy, z, 1.0, (1.0, 0.95, 0.70), 1.0);
+            }
+        }
+        Decor::Windmill => draw_windmill(iso, x, y, size, time),
+        Decor::Greenhouse => {
+            let (glass, frame) = ((0.70, 0.88, 0.90), (0.90, 0.94, 0.93));
+            let w = size * 0.8;
+            shadow(iso, x, y, w * 0.55, 0.18);
+            yaw_box(iso, x, y, 0.0, w, w * 0.72, 0.0, 3.0, (0.62, 0.56, 0.50));
+            yaw_box(iso, x, y, 0.0, w * 0.97, w * 0.69, 3.0, 15.0, glass);
+            for i in 0..4 {
+                let d = (i as f32 / 3.0 - 0.5) * w * 0.94;
+                yaw_box(iso, x + d, y + w * 0.35, 0.0, 0.05, 0.03, 3.0, 15.0, frame);
+            }
+            for i in 0..5 {
+                dot(iso, x - w * 0.36 + i as f32 * w * 0.18, y + w * 0.35, 7.0 + (i % 2) as f32 * 2.0, 2.8, (0.32, 0.62, 0.34), 0.75);
+            }
+            gable_roof(iso, x, y, 0.0, w * 1.02, w * 0.78, 18.0, 11.0, shade(glass, 1.08));
+        }
+        Decor::Gazebo => {
+            let white = (0.95, 0.93, 0.88);
+            let w = size * 0.72;
+            shadow(iso, x, y, w * 0.55, 0.18);
+            yaw_box(iso, x, y, 0.0, w, w, 0.0, 3.0, (0.78, 0.70, 0.58));
+            for (dx, dy) in [(-0.42, -0.42), (0.42, -0.42), (-0.42, 0.42), (0.42, 0.42)] {
+                yaw_box(iso, x + dx * w, y + dy * w, 0.0, 0.09, 0.09, 3.0, 22.0, white);
+            }
+            // Zeltdach: vier Flächen von hinten nach vorn
+            let corners: Vec<Vec2> = [(-0.58, -0.58), (0.58, -0.58), (0.58, 0.58), (-0.58, 0.58)].iter().map(|(dx, dy)| proj(iso, x + dx * w, y + dy * w, 25.0)).collect();
+            let top = proj(iso, x, y, 42.0);
+            let mut sides: Vec<usize> = (0..4).collect();
+            sides.sort_by(|a, b| (corners[*a].y + corners[(*a + 1) % 4].y).total_cmp(&(corners[*b].y + corners[(*b + 1) % 4].y)));
+            for i in sides {
+                let (a, b) = (corners[i], corners[(i + 1) % 4]);
+                let light = if a.x + b.x < 2.0 * top.x { 1.0 } else { 0.82 };
+                draw_triangle(a, b, top, rgb(shade((0.30, 0.52, 0.46), light), 1.0));
+            }
+            draw_circle(top.x, top.y, 2.2 * iso.zoom, rgb((0.92, 0.76, 0.34), 1.0));
+        }
         Decor::Gift => draw_gift(x, y, classify::accent_color(m.id), iso),
         Decor::Pedestal => {
             let stone = (0.72, 0.7, 0.66);
@@ -513,6 +589,28 @@ fn draw_decor(m: &Model, iso: &Iso, time: f32) {
             blob(iso, x, y, 19.0, 5.0, classify::accent_color(m.id));
         }
     }
+}
+
+/// Holländermühle: gemauerter Turm, Haube und vier Flügel, die sich langsam drehen.
+fn draw_windmill(iso: &Iso, x: f32, y: f32, size: f32, time: f32) {
+    let wall = (0.90, 0.86, 0.76);
+    let s = size * 0.5;
+    shadow(iso, x, y, 0.55 * s, 0.2);
+    for (i, w) in [0.86_f32, 0.76, 0.66, 0.58].iter().enumerate() {
+        yaw_box(iso, x, y, 0.0, w * s, w * s, i as f32 * 10.0 * s, 10.2 * s, shade(wall, 1.0 - 0.02 * i as f32));
+    }
+    yaw_box(iso, x, y + 0.42 * s, 0.0, 0.22 * s, 0.05, 0.0, 9.0 * s, (0.46, 0.30, 0.18));
+    gable_roof(iso, x, y, 0.0, 0.70 * s, 0.70 * s, 40.0 * s, 11.0 * s, (0.52, 0.25, 0.20));
+    let hub = proj(iso, x, y + 0.36 * s, 37.0 * s);
+    let z = iso.zoom * s;
+    for i in 0..4 {
+        let a = time * 0.7 + i as f32 * std::f32::consts::FRAC_PI_2;
+        let (d, n) = (vec2(a.cos(), a.sin()), vec2(-a.sin(), a.cos()));
+        let (start, tip) = (hub + d * 5.0 * z, hub + d * 29.0 * z);
+        quad(start, tip, tip + n * 6.5 * z, start + n * 6.5 * z, rgb((0.97, 0.95, 0.88), 0.95));
+        draw_line(hub.x, hub.y, tip.x, tip.y, 1.6 * z, rgb((0.40, 0.27, 0.16), 1.0));
+    }
+    draw_circle(hub.x, hub.y, 2.6 * z, rgb((0.35, 0.24, 0.15), 1.0));
 }
 
 /// Geschenkkiste mit Schleife (auch für Dinge ohne eigenes Modell).

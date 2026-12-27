@@ -73,6 +73,27 @@ pub fn display_name(id: &str) -> String {
     if stage >= 1 { format!("{name} · Stufe {}", stage + 1) } else { name }
 }
 
+/// Was ein Baum trägt; im Katalog haben Baum und Frucht dieselbe Kennung.
+const FRUITS: [(&str, &str); 12] = [
+    ("apple", "Apfel"),
+    ("apricot", "Aprikose"),
+    ("cherry", "Kirsche"),
+    ("fig", "Feige"),
+    ("hazelnut", "Haselnuss"),
+    ("lemon", "Zitrone"),
+    ("olive", "Olive"),
+    ("orange", "Orange"),
+    ("peach", "Pfirsich"),
+    ("pear", "Birne"),
+    ("plum", "Pflaume"),
+    ("walnut", "Walnuss"),
+];
+
+/// Name als Ware (Ernte, Lager, Aufträge): „Apfel“ statt „Apfelbaum“.
+pub fn ware_name(id: &str) -> String {
+    FRUITS.iter().find(|(tree, _)| *tree == id).map_or_else(|| display_name(id), |(_, fruit)| (*fruit).to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -84,6 +105,16 @@ mod tests {
         assert_eq!(display_name("cress"), "Kresse");
         assert_eq!(display_name("chicken_upgrade_0"), "Huhn");
         assert_eq!(display_name("fountain"), "Springbrunnen");
+    }
+
+    #[test]
+    fn every_tree_has_a_fruit_name_of_its_own() {
+        let catalog = Catalog::embedded().unwrap();
+        for tree in catalog.items().iter().filter(|i| i.kind == ItemKind::Tree) {
+            let ware = &tree.revenue_item;
+            assert_ne!(ware_name(ware), display_name(ware), "{ware} heißt als Ware wie der Baum");
+        }
+        assert_eq!(ware_name("wheat"), "Weizen");
     }
 
     #[test]

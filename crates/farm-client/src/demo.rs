@@ -137,6 +137,11 @@ pub fn talk_request() -> Option<(farm_folk::agent::Role, Option<String>)> {
     Some((role, std::env::var("FARM_TALK_SAY").ok().filter(|s| !s.is_empty())))
 }
 
+/// `FARM_FOLLOW=Jeuner` hält die Kamera auf dieser Figur, mit `FARM_ZOOM` als Vergrößerung (für Bilder und Videos).
+pub fn follow() -> Option<String> {
+    std::env::var("FARM_FOLLOW").ok().filter(|s| !s.is_empty())
+}
+
 /// `FARM_WINDOW=1000x700` startet mit dieser Fenstergröße (zum Prüfen schmaler Layouts).
 pub fn window_override() -> Option<(i32, i32)> {
     parse_window(&std::env::var("FARM_WINDOW").ok()?)

@@ -1,7 +1,7 @@
 //! Antworten aus Vorlagen: So sprechen die Figuren ohne Sprachmodell (und als Rückfall, wenn es nicht antwortet).
 //! Pro Rolle und Absicht mehrere Sätze; die Auswahl ist pro Seed deterministisch.
 
-use crate::agent::Role;
+use crate::agent::{Deposit, Role};
 
 /// Was der Spieler gesagt oder getan hat.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -50,6 +50,7 @@ fn greet(role: Role) -> &'static [&'static str] {
         Role::Passenger => &["Hallo! Ich warte noch auf den Zug.", "Ach, hallo! Ist das hier die richtige Bahnsteigseite?", "Grüß dich, schöne Gegend hier!"],
         Role::Villager => &["Hallo, Nachbar! Was gibt's Neues?", "Tag! Man sieht dich ja gar nicht mehr.", "Na, Besuch im Dorf? Immer gern."],
         Role::Child => &["Hallo! Willst du Verstecken spielen?", "Hi! Hast du den Zug gesehen? Der ist so laut!", "Oh, hallo! Ich hab einen Käfer gefunden!"],
+        Role::Collector => &["Moin! Schöner Tag für eine Runde.", "Na du! Hast du leere Flaschen?", "Grüß dich! Ich dreh hier meine Runde."],
     }
 }
 
@@ -62,6 +63,7 @@ fn farewell(role: Role) -> &'static [&'static str] {
         Role::Passenger => &["Tschüss, mein Zug kommt bestimmt gleich!", "Bis dann, gute Fahrt!", "Mach's gut, ich schau mal zum Gleis."],
         Role::Villager => &["Bis später, Nachbar!", "Tschüss, grüß die anderen!", "Man sieht sich!"],
         Role::Child => &["Tschüss! Komm bald wieder spielen!", "Bis gleich! Ich zähl bis zehn!", "Tschüss, ich muss zum Teich!"],
+        Role::Collector => &["Bis dann, die nächste Tonne wartet!", "Mach's gut!", "Man sieht sich auf der nächsten Runde."],
     }
 }
 
@@ -74,6 +76,7 @@ fn unknown(role: Role) -> &'static [&'static str] {
         Role::Passenger => &["Entschuldige, ich war in Gedanken beim Fahrplan.", "Hm? Ich bin nur auf der Durchreise, da kenn ich mich nicht aus."],
         Role::Villager => &["Hm, davon hab ich noch nichts gehört.", "Das müsstest du jemand anderen fragen."],
         Role::Child => &["Häh? Das versteh ich nicht!", "Hihi, das ist komisch. Spielen wir lieber was!"],
+        Role::Collector => &["Da muss ich beim Laufen drüber nachdenken.", "Hm, gute Frage. Erst mal die Tonne."],
     }
 }
 
@@ -82,6 +85,28 @@ fn delay(role: Role) -> &'static [&'static str] {
         Role::Child => &["Ähm … warte, ich muss kurz überlegen!"],
         Role::StationMaster => &["Moment, ich muss kurz auf die Uhr schauen."],
         _ => &["Hmm … lass mich kurz nachdenken.", "Ach, wie war das noch … ich überleg's mir."],
+    }
+}
+
+/// Was Jeuner beim Fund ruft; `None`: in der Tonne war kein Pfand.
+pub fn find_line(found: Option<Deposit>, seed: u32) -> &'static str {
+    match found {
+        Some(Deposit::Bottle) => pick(&["Eine Pfandflasche! 25 Cent!", "Ha! Pfand!", "Jawoll, eine Flasche!", "Wer wirft denn sowas weg?"], seed),
+        Some(Deposit::Can) => pick(&["Eine Dose! 25 Cent!", "Jawoll, eine Dose!", "Die ist noch gut fürs Pfand!"], seed),
+        None => pick(&["Nix drin. Weiter geht's.", "Nur Bananenschalen.", "Diesmal nicht."], seed),
+    }
+}
+
+/// Was Jeuner sagt, wenn man ihn anklickt.
+pub fn collector_line(total: u32, seed: u32) -> String {
+    match total {
+        0 => "Moin! Mal schauen, was die Tonnen hergeben.".into(),
+        1 => "Moin! Ein Pfandstück hab ich schon.".into(),
+        n => match seed % 3 {
+            0 => format!("Moin! Schon {n} Mal Pfand gefunden."),
+            1 => format!("{n} Stück bisher. Läuft!"),
+            _ => format!("Kein Pfand bleibt liegen. Bisher {n} Stück!"),
+        },
     }
 }
 
@@ -124,7 +149,7 @@ pub fn line(role: Role, kind: Kind, trust: i8, seed: u32, vars: &Vars) -> String
 mod tests {
     use super::*;
 
-    const ROLES: [Role; 7] = Role::ALL;
+    const ROLES: [Role; 8] = Role::ALL;
 
     #[test]
     fn every_role_has_a_line_for_every_kind_at_every_trust_level() {

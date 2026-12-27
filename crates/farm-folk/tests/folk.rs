@@ -298,7 +298,7 @@ fn one_person_per_role_always_gets_distinct_names() {
         folk.set_world(world());
         folk.populate(&farm_folk::agent::Role::ALL);
         let names: std::collections::HashSet<&str> = folk.agents().iter().map(|a| a.name.as_str()).collect();
-        assert_eq!(names.len(), 7, "Seed {seed}: doppelte Namen");
+        assert_eq!(names.len(), 8, "Seed {seed}: doppelte Namen");
     }
 }
 
@@ -381,7 +381,7 @@ fn known_identities_are_adopted_and_the_rest_stays_unique() {
     assert_eq!(by_role(Role::Farmer).persona, "Bauer Otto, 51, mag Regen.");
     assert_eq!(by_role(Role::Child).name, "Mia");
     let names: std::collections::HashSet<&str> = folk.agents().iter().map(|a| a.name.as_str()).collect();
-    assert_eq!(names.len(), 7, "alle eindeutig, auch gegenüber den bekannten");
+    assert_eq!(names.len(), 8, "alle eindeutig, auch gegenüber den bekannten");
 }
 
 /// Der Bauer mit festem Ziel `harvest@field1`, so lange simuliert, bis `until` gilt.

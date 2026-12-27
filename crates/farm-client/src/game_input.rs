@@ -96,8 +96,8 @@ impl Game {
         self.update_freight();
         let on_card = self.card_rect.is_some_and(|(x, y, w, h)| mx >= x && mx <= x + w && my >= y && my <= y + h) || self.over_village(mx, my);
         if is_mouse_button_pressed(MouseButton::Left) && !self.key_down(KeyCode::Space) {
-            if on_card {
-                return; // Klick gehört der Gesprächskarte
+            if on_card || self.click_tip(mx, my) {
+                return; // Klick gehört der Gesprächskarte oder dem Tipp
             }
             if let (true, Some(tool)) = (over_garden, self.tool) {
                 let (x, y) = self.iso.from_screen(mx, my);
@@ -108,7 +108,11 @@ impl Game {
             }
             if over_garden {
                 if let Some(id) = people_ui::agent_hit(self.people.folk(), &self.iso, (mx, my)) {
-                    self.open_talk(id);
+                    if self.people.greet_collector(id, unix_secs() as u32) {
+                        self.close_talk();
+                    } else {
+                        self.open_talk(id);
+                    }
                     return;
                 }
             }

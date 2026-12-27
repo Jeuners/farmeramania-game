@@ -14,6 +14,7 @@ Geschrieben in Rust, läuft offline auf Windows und macOS.
 - **Keine Bilddateien:** Häuser, Tiere, Felder, Zug, Wetter und Licht zeichnet das Spiel selbst ([docs/GRAFIK.md](docs/GRAFIK.md)).
 - **Eigene Spieldaten:** 49 Pflanzen, 12 Baumarten, 12 Tierarten, Mühle, Zucht und 100 Level kommen aus Formeln in `tools/make_starter_pack.py`.
 - **Figuren mit Eigenleben:** Sie laufen herum, arbeiten und reden mit festen Sätzen. Auf Wunsch antwortet ein lokales Sprachmodell über [Ollama](https://ollama.com).
+- **Jeuner sammelt Pfand:** Er dreht seine Runde, leert die Mülltonnen und freut sich über jede Flasche.
 - **Updates nur mit Zustimmung:** standardmäßig aus, signiert mit Ed25519, Austausch mit Rückfall auf die alte Fassung.
 - **Dorfplatz (Versuch, ausgeschaltet):** Gruppenchat mit Ende-zu-Ende-Verschlüsselung über MLS, hybrid mit X25519 und ML-KEM-768. Nicht unabhängig geprüft, also bitte nichts Vertrauliches darüber schicken.
 
@@ -24,7 +25,7 @@ Voraussetzung ist [Rust](https://rustup.rs).
 ```
 cargo run --release -p farm-client      # Spiel starten
 cargo test --workspace                  # Tests
-deploy/mac/bundle.sh                    # Farmeramania.app bauen
+deploy/mac/bundle.sh                    # Mac: App, .dmg und .zip bauen
 ```
 
 Unter Windows entsteht `target/release/farm-client.exe`. Linux ist ungetestet.
@@ -53,7 +54,7 @@ Unter Windows entsteht `target/release/farm-client.exe`. Linux ist ungetestet.
 | `farm-client` | Anzeige und Eingabe mit [macroquad](https://macroquad.rs) |
 | `farm-folk` | Figuren: Wege, Tätigkeiten, Gespräche |
 | `farm-update` | signierte Updates |
-| `farm-server`, `farm-chat` | Mehrspieler-Versuch, standardmäßig aus (`FARM_ONLINE=1`) |
+| `farm-server`, `farm-chat` | Mehrspieler-Versuch, standardmäßig aus (`FARM_ONLINE=1`). `farm-server/web/` ist die kleine Seite dieses Servers, nicht die Website farmeramania.de |
 
 Die Update-Suche vertraut dem öffentlichen Schlüssel in `crates/farm-update/src/lib.rs`. Wer eine eigene Fassung verteilt,
 setzt dort den eigenen Schlüssel und die eigene Adresse ein.

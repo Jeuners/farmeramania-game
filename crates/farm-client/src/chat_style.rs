@@ -175,7 +175,7 @@ pub fn draw_portrait(agent: &Agent, rect: (f32, f32, f32, f32), time: f32, think
             draw_circle(cx, cy - r * 0.5, r * 0.34, rgb(straw));
             draw_ellipse(cx, cy - r * 0.4, r * 0.34, r * 0.07, 0.0, Color::new(0.55, 0.25, 0.2, 1.0));
         }
-        Hat::Cap => {
+        Hat::Cap | Hat::Denim => {
             let cap = shade(look.shirt, 0.8);
             draw_circle(cx, cy - r * 0.34, r * 0.44, cap);
             draw_ellipse(cx + r * 0.26, cy - r * 0.2, r * 0.36, r * 0.1, 0.0, shade(look.shirt, 0.62));

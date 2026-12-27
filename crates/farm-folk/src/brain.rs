@@ -41,6 +41,8 @@ pub enum Tag {
     Home,
     Meet,
     Board,
+    /// Mülltonnen leeren
+    Collect,
 }
 
 #[derive(Debug, Clone, PartialEq)]

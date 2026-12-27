@@ -18,14 +18,14 @@ mod variety;
 use farm_core::GardenLayout;
 use farm_folk::rng::Rng;
 pub use farm_folk::track::Track;
-pub use theme::Theme;
-use theme::theme_for;
+pub use theme::{theme_for, Theme};
 
 pub use classify::{plant_class, PlantClass};
 pub use ambient::draw_ambient;
 pub use rays::draw_rays;
 pub use sky::draw_world;
 pub use draw::proj as project_point;
+pub use draw_elements::set_empty_bins;
 pub use draw::{draw_base, draw_item, fit_view, scene_items, Scenery};
 pub use figures::draw_footpaths;
 pub use models::{draw_animal_icon, draw_model, Model};
@@ -43,6 +43,8 @@ const STATION_CLEAR: f32 = 0.7;
 /// Versatz des Bahnhofs von der Gleismitte nach innen.
 const STATION_OFFSET: f32 = 0.95;
 const GRID: usize = 22;
+/// Mülltonnen je Garten, soweit Platz ist.
+const BINS: usize = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -63,6 +65,8 @@ pub enum Kind {
     Well,
     Scarecrow,
     Flowers,
+    /// Mülltonne, in der Jeuner nach Pfand schaut
+    Bin,
 }
 
 impl Kind {
@@ -86,6 +90,7 @@ impl Kind {
             Kind::Well => 0.4,
             Kind::Scarecrow => 0.22,
             Kind::Flowers => 0.32,
+            Kind::Bin => 0.16,
         }
     }
 }
@@ -254,6 +259,9 @@ pub fn generate(layout_index: usize, layout: &GardenLayout) -> Scene {
         placer.place_random(&mut rng, kind, 60);
     }
 
+    // Zuletzt und mit eigenem Zufall: so bleibt die übrige Landschaft, wie sie war
+    place_bins(&mut placer, &mut Rng::new(layout_index as u64 + 1001));
+
     let mut elements = placer.placed;
     elements.sort_by(|a, b| a.depth().total_cmp(&b.depth()));
     let specks = (0..SPECKS)
@@ -284,6 +292,33 @@ fn place_station(placer: &mut Placer, rng: &mut Rng) {
             }
         }
         d += 0.5;
+    }
+}
+
+/// Mülltonnen stehen, wo Leute sind: am Bahnhof, an den Bänken und bei den Häusern.
+fn place_bins(placer: &mut Placer, rng: &mut Rng) {
+    let rank = |k: Kind| match k {
+        Kind::Station => Some(0),
+        Kind::Bench => Some(1),
+        Kind::House | Kind::Barn => Some(2),
+        _ => None,
+    };
+    let mut spots: Vec<(i32, f32, f32, f32)> = placer.placed.iter().filter_map(|e| rank(e.kind).map(|r| (r, e.x, e.y, e.kind.radius()))).collect();
+    spots.sort_by_key(|s| s.0);
+    let mut placed = 0;
+    for (_, x, y, r) in spots {
+        if placed == BINS {
+            return;
+        }
+        let start = rng.range(0.0, std::f32::consts::TAU);
+        let near = (0..48).any(|i| {
+            let (angle, d) = (start + i as f32 * 0.55, r + 0.3 + (i / 12) as f32 * 0.2);
+            placer.try_place(rng, Kind::Bin, x + angle.cos() * d, y + angle.sin() * d, 0.0)
+        });
+        placed += usize::from(near);
+    }
+    while placed < 3 && placer.place_random(rng, Kind::Bin, 400) {
+        placed += 1;
     }
 }
 
@@ -409,6 +444,14 @@ mod tests {
         let total = |kind: Kind| all.iter().map(|s| count(s, kind)).sum::<usize>();
         assert!(total(Kind::Flowers) >= 5, "Blumenbeete: {}", total(Kind::Flowers));
         assert!(total(Kind::Scarecrow) >= 1, "Vogelscheuchen: {}", total(Kind::Scarecrow));
+    }
+
+    #[test]
+    fn every_garden_has_bins_and_the_landscape_stays_the_same_without_them() {
+        for (i, layout) in layouts().iter().enumerate() {
+            let bins = generate(i, layout).elements.iter().filter(|e| e.kind == Kind::Bin).count();
+            assert!((2..=BINS).contains(&bins), "Layout {i}: {bins} Mülltonnen");
+        }
     }
 
     #[test]

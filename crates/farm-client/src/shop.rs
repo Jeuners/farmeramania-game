@@ -40,7 +40,13 @@ pub fn display_name(id: &str) -> String {
 pub fn format_duration(minutes: u32) -> String {
     if minutes == 0 {
         String::new()
-    } else if minutes < 120 { format!("{minutes}m") } else { format!("{}h", minutes / 60) }
+    } else if minutes < 60 {
+        format!("{minutes}m")
+    } else if minutes.is_multiple_of(60) {
+        format!("{}h", minutes / 60)
+    } else {
+        format!("{}h {}m", minutes / 60, minutes % 60)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,7 +165,7 @@ fn yield_text(item: &farm_core::Item) -> String {
         return String::new();
     }
     let ware = if item.revenue_item.is_empty() { &item.id } else { &item.revenue_item };
-    format!("{}× {}", item.revenue.round(), display_name(ware))
+    format!("{}× {}", item.revenue.round(), crate::names::ware_name(ware))
 }
 
 /// Nur die Einträge, die im Garten mit diesem Layout erlaubt sind.
@@ -324,7 +330,9 @@ mod tests {
         assert_eq!(display_name("apple"), "Apfelbaum");
         assert_eq!(format_duration(0), "", "Deko hat keine Wachstumszeit");
         assert_eq!(format_duration(10), "10m");
-        assert_eq!(format_duration(119), "119m");
+        assert_eq!(format_duration(60), "1h");
+        assert_eq!(format_duration(75), "1h 15m");
+        assert_eq!(format_duration(200), "3h 20m", "nicht auf 3h abgerundet");
         assert_eq!(format_duration(720), "12h");
     }
 

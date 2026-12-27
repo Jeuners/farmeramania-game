@@ -10,6 +10,8 @@ pub const FOOTER_H: f32 = 40.0;
 const CHIP_H: f32 = 40.0;
 const CHIP_GAP: f32 = 8.0;
 const XP_BAR: (f32, f32) = (220.0, 6.0);
+/// Schiene des XP-Balkens: hell genug, dass man sieht, wie viel noch fehlt.
+const XP_TRACK: ui::Rgb = (0.30, 0.27, 0.23);
 const STOCK_LIST_MAX: usize = 14;
 const _: () = assert!(HUD_H >= 56.0 && FOOTER_H >= 36.0 && CHIP_H >= 36.0 && CHIP_H < HUD_H, "Leisten brauchen klickbare Proportionen");
 
@@ -133,7 +135,7 @@ pub fn draw_top(model: &HudModel, fonts: Fonts, mouse: (f32, f32)) {
     text(&model.coins, x0 + 24.0, 30.0, 24.0, rgba(color::TEXT, 1.0), fonts.bold);
     let (bw, bh) = XP_BAR;
     let yb = 44.0;
-    ui::pill(x0, yb, bw, bh, rgba((0.10, 0.09, 0.07), 1.0));
+    ui::pill(x0, yb, bw, bh, rgba(XP_TRACK, 1.0));
     if model.xp_frac > 0.0 {
         let filled = (bw * model.xp_frac.clamp(0.0, 1.0)).max(bh);
         ui::pill(x0, yb, filled, bh, rgba((0.55, 0.38, 0.10), 1.0));

@@ -34,6 +34,8 @@ pub enum Action {
     Online { url: String, name: String, invite: String },
     /// Nach einem Update: dieses Programm starten und selbst enden
     Restart(PathBuf),
+    /// Seite zum freiwilligen Unterstützen im Browser öffnen
+    Support,
     Quit,
 }
 
@@ -77,12 +79,25 @@ pub fn label_for(file_name: &str) -> String {
                 return format!("Älterer Stand (Layout {layout})");
             }
             let stem = name.trim_end_matches(".json");
-            if stem.strip_prefix("save-").is_some_and(|d| !d.is_empty() && d.chars().all(|c| c.is_ascii_digit())) {
-                return "Neues Spiel".to_string();
+            // Neue Spiele heißen nach ihrem Beginn (die Zahl im Dateinamen ist die Unix-Zeit)
+            if let Some(started) = stem.strip_prefix("save-").and_then(|d| d.parse::<u64>().ok()) {
+                return format!("Spiel vom {}", german_date(started));
             }
             stem.to_string()
         }
     }
+}
+
+/// Datum (UTC) als „27.12.2026“ aus Sekunden seit 1970; Kalenderrechnung nach Howard Hinnant.
+fn german_date(secs: u64) -> String {
+    let z = secs / 86_400 + 719_468;
+    let era = z / 146_097;
+    let doe = z % 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (day, month) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    format!("{day}.{month}.{}", yoe + era * 400 + u64::from(month <= 2))
 }
 
 /// „vor 5 Min.“, „vor 3 Std.“, „vor 2 Tagen“ (ohne Zeitzone, nur Abstand).
@@ -182,6 +197,12 @@ struct Head<'a> {
     lead: Option<&'a str>,
 }
 
+/// So viele Spielstände passen in die freie Höhe, ohne dass „Zurück“ und die Zeile zum Scrollen darüberliegen.
+fn cards_that_fit(free: f32) -> usize {
+    let below = S32 + S8 + TARGET_H + S64;
+    (((free - below) / (CARD_H + S16)).floor().max(1.0) as usize).min(VISIBLE_CARDS)
+}
+
 // ---------- Menü ----------
 
 pub struct Menu {
@@ -275,6 +296,7 @@ impl Menu {
         let (px, py, pw, ph) = cols.preview;
         let view = scene::fit_view(scene.board, (px, py, pw * 1.28, ph), TILE);
         let iso = Iso { pivot: view.pivot, ..Iso::new(TILE.0, TILE.1, view.origin, view.zoom) };
+        scene::set_empty_bins(self.people.empty_bins());
         scene::draw_base(&scene, &iso, time);
         let mut items = scene::scene_items(&scene, self.scenery.cars(layout_index, &[]), self.people.folk().agents().to_vec());
         items.sort_by(|a, b| iso.depth(a.pos().0, a.pos().1).total_cmp(&iso.depth(b.pos().0, b.pos().1)));
@@ -342,10 +364,17 @@ impl Menu {
         }
         let state = self.updates.state();
         let news = matches!(state, State::Available(_) | State::Ready(_));
-        if next(ui, "updates", &updates::menu_label(self.updates.enabled(), &state), if news { Kind::Secondary } else { Kind::Quiet }, &mut y) {
+        // Zwei Nebenknöpfe nebeneinander, damit das Menü auch in kleinen Fenstern passt
+        let half = (width - S16) / 2.0;
+        let (full, label) = (news, updates::menu_label(self.updates.enabled(), &state));
+        if ui.button("updates", &label, cols.left_x, y, if full { width } else { half }, if news { Kind::Secondary } else { Kind::Quiet }) {
             self.screen = Screen::Updates;
             self.error = None;
         }
+        if !full && ui.button("support", "Unterstützen", cols.left_x + half + S16, y, half, Kind::Quiet) {
+            action = Action::Support;
+        }
+        y += TARGET_H + S16;
         if next(ui, "quit", "Beenden", Kind::Quiet, &mut y) {
             action = Action::Quit;
         }
@@ -359,15 +388,16 @@ impl Menu {
     fn saves_screen(&mut self, ui: &mut Ui, cols: &Columns, h: f32) -> Action {
         let mut y = self.header(ui, cols, S64, Head { big: false, eyebrow: "Spielstände", title: "Spielstand wählen", lead: None });
         y += S8;
+        let visible = cards_that_fit(h - y);
         let mut action = Action::None;
         let wheel = mouse_wheel().1;
-        if wheel < 0.0 && self.scroll + VISIBLE_CARDS < self.saves.len() {
+        if wheel < 0.0 && self.scroll + visible < self.saves.len() {
             self.scroll += 1;
         } else if wheel > 0.0 && self.scroll > 0 {
             self.scroll -= 1;
         }
         let newest_path = self.saves.first().map(|s| s.path.clone());
-        let shown: Vec<SaveInfo> = self.saves.iter().skip(self.scroll).take(VISIBLE_CARDS).cloned().collect();
+        let shown: Vec<SaveInfo> = self.saves.iter().skip(self.scroll).take(visible).cloned().collect();
         for (i, save) in shown.iter().enumerate() {
             let (clicked, hovering) = ui.card(&format!("save{i}"), cols.left_x, y, cols.left_w, CARD_H);
             if hovering {
@@ -383,8 +413,8 @@ impl Menu {
             }
             y += CARD_H + S16;
         }
-        if self.saves.len() > VISIBLE_CARDS {
-            let range = format!("{}–{} von {} (Mausrad scrollt)", self.scroll + 1, (self.scroll + VISIBLE_CARDS).min(self.saves.len()), self.saves.len());
+        if self.saves.len() > visible {
+            let range = format!("{}–{} von {} (Mausrad scrollt)", self.scroll + 1, (self.scroll + visible).min(self.saves.len()), self.saves.len());
             draw_text_ex(&range, cols.left_x, y + 14.0, TextParams { font: ui.fonts.body.as_ref(), font_size: 16, color: rgba(color::MUTED, 1.0), ..Default::default() });
             y += S32;
         }
@@ -493,11 +523,21 @@ mod tests {
     }
 
     #[test]
+    fn small_windows_show_fewer_saves_instead_of_overlapping() {
+        assert_eq!(cards_that_fit(2000.0), VISIBLE_CARDS);
+        assert_eq!(cards_that_fit(100.0), 1);
+        let n = cards_that_fit(530.0);
+        assert!(n >= 2 && n as f32 * (CARD_H + S16) + S32 + S8 + TARGET_H + S64 <= 530.0);
+    }
+
+    #[test]
     fn save_files_get_friendly_labels() {
         assert_eq!(label_for("save.json"), "Aktueller Stand");
         assert_eq!(label_for("save.import.json"), "Importierter Stand");
         assert_eq!(label_for("save.alt-layout5.json"), "Älterer Stand (Layout 5)");
-        assert_eq!(label_for("save-1760000000.json"), "Neues Spiel");
+        assert_eq!(label_for("save-1760000000.json"), "Spiel vom 9.10.2025");
+        assert_eq!(label_for("save-1709164800.json"), "Spiel vom 29.2.2024", "Schalttag");
+        assert_eq!(label_for("save-1798761600.json"), "Spiel vom 1.1.2027");
         assert_eq!(label_for("save.eigenname.json"), "save.eigenname");
     }
 
